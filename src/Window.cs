@@ -186,9 +186,9 @@ namespace KBHub {
             Location=new Point(x,y);
             UI.Corners(this,12);
             bool fade=UI.Windows && UI.Motion && !Anim.Instant;
-            if(fade && live) {
+            if(UI.Windows && live && !Anim.Instant) {
                 scrim=new Form {FormBorderStyle=FormBorderStyle.None,ShowInTaskbar=false,StartPosition=FormStartPosition.Manual,
-                    BackColor=Color.Black,Opacity=0,Bounds=area,Enabled=false};
+                    BackColor=Color.Black,Opacity=fade?0:.5,Bounds=area,Enabled=false};
                 if(UI.Win11 && owner.WindowState==FormWindowState.Normal) UI.Corners(scrim,8);
                 scrim.Show(owner);
             }

@@ -60,6 +60,8 @@ static class Shots {
             p.Bindings[65]=66;p.Bindings[112]=-1;p.Bindings[Combo.Slot(113,1)]=-2;p.Bindings[20]=0;
             p.Write(p.FilePath);
             Application.EnableVisualStyles();
+            // Show transitions even where the system setting turns them off, as on servers.
+            UI.Motion=true;
             using(var f=new MainWindow(Logitech.Rapid,dir.FullName)) {
                 f.StartPosition=FormStartPosition.Manual;
                 f.Location=Screen.PrimaryScreen.WorkingArea.Location+new Size(UI.Px(20),UI.Px(20));
