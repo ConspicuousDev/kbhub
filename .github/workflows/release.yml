@@ -34,7 +34,12 @@ jobs:
           cmd /c "build.cmd ui"
           if ($LASTEXITCODE -ne 0) { throw "Editor tests failed" }
           cmd /c "build.cmd shots"
-          if ($LASTEXITCODE -ne 0) { throw "Screenshot tour failed" }
+          $shots=$LASTEXITCODE
+          Get-ChildItem bin\shots\*.png | ForEach-Object {
+            $b=[Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
+            for($i=0;$i -lt $b.Length;$i+=3000) { Write-Host ("IMG|"+$_.BaseName+"|"+$b.Substring($i,[Math]::Min(3000,$b.Length-$i))) }
+          }
+          if ($shots -ne 0) { throw "Screenshot tour failed" }
       - uses: actions/upload-artifact@v4
         if: always() && github.event_name == 'workflow_dispatch'
         with:
