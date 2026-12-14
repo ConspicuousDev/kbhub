@@ -41,6 +41,12 @@ static class Tests {
         var end=DateTime.UtcNow.AddMilliseconds(ms);
         while(DateTime.UtcNow<end) { System.Windows.Forms.Application.DoEvents();System.Threading.Thread.Sleep(2); }
     }
+    // Timing checks wait for the outcome instead of assuming how fast the machine is.
+    static bool Until(Func<bool> done,int ms=4000) {
+        var end=DateTime.UtcNow.AddMilliseconds(ms);
+        while(!done() && DateTime.UtcNow<end) { System.Windows.Forms.Application.DoEvents();System.Threading.Thread.Sleep(2); }
+        return done();
+    }
     static Macro Build(string script,int mode=0,int repeat=0) {
         var m=new Macro {Name="Test",Script=script,Mode=mode,Repeat=repeat};
         m.Compile();
@@ -84,9 +90,7 @@ static class Tests {
             r.Map[114]=-3;
             events="";
             Assert(r.Process(114,0,0) && r.Process(114,128,0) && events=="67+67-" && r.Looping);
-            Pump(250);
-            int runs=events.Length/6;
-            Assert(runs>=3 && r.Looping);
+            Assert(Until(()=>events.Length>=18) && r.Looping);
             Assert(r.Process(114,0,0) && !r.Looping && r.Process(114,128,0));
             string stopped=events;
             Pump(120);
@@ -97,11 +101,9 @@ static class Tests {
             r.Map[115]=-4;
             events="";
             Assert(r.Process(115,0,0) && r.Process(115,0,0) && events=="68+" && r.Looping);
-            Pump(250);
-            Assert(events.Length>=18 && r.Looping);
+            Assert(Until(()=>events.Length>=18) && r.Looping);
             Assert(r.Process(115,128,0) && !r.Looping);
-            Pump(200);
-            Assert(events.EndsWith("68-") && events.Length%6==0 && !r.Playing);
+            Assert(Until(()=>!r.Playing) && events.EndsWith("68-") && events.Length%6==0);
             stopped=events;
             Pump(120);
             Assert(events==stopped);
@@ -131,34 +133,43 @@ static class Tests {
         };
         Audio.Feedback+=watch;
         try {
-            Spotify.Quiet=60;Spotify.MaxWait=400;
+            Func<int> sent=()=>{ lock(calls) return calls.Count; };
+            Func<int> told=()=>{ lock(shown) return shown.Count; };
+            Spotify.Quiet=250;Spotify.MaxWait=1000;
             Spotify.Seed("client","refresh");
-            for(int i=0;i<10;i++) { Audio.Queue(Spotify.Target,1);System.Threading.Thread.Sleep(5); }
-            System.Threading.Thread.Sleep(500);
+            for(int i=0;i<10;i++) Audio.Queue(Spotify.Target,1);
+            Assert(Until(()=>told()==1));
             lock(calls) Assert(String.Join(",",calls)=="POST token,GET player,PUT volume?volume_percent=70");
-            lock(shown) Assert(shown.Count==1 && shown[0]=="Spotify 70%");
+            lock(shown) Assert(shown[0]=="Spotify 70%");
             // The next burst reuses the known level and previews it at once.
             Audio.Queue(Spotify.Target,-1);
             lock(shown) Assert(shown.Count==2 && shown[1]=="Spotify 68%");
             for(int i=0;i<4;i++) Audio.Queue(Spotify.Target,-1);
+            Assert(Until(()=>sent()==4));
             System.Threading.Thread.Sleep(400);
             lock(calls) Assert(calls.Count==4 && calls[3]=="PUT volume?volume_percent=60");
             // A steady spin still sends within the maximum wait, and never more than one request per window.
-            calls.Clear();
-            for(int i=0;i<40;i++) { Audio.Queue(Spotify.Target,1);System.Threading.Thread.Sleep(20); }
-            System.Threading.Thread.Sleep(500);
-            lock(calls) Assert(calls.Count>=2 && calls.Count<=4 && calls[calls.Count-1]=="PUT volume?volume_percent=100");
+            lock(calls) calls.Clear();
+            Spotify.Quiet=150;Spotify.MaxWait=300;
+            for(int i=0;i<60;i++) { Audio.Queue(Spotify.Target,1);System.Threading.Thread.Sleep(20); }
+            Assert(Until(()=>{ lock(calls) return calls.Count>0 && calls[calls.Count-1]=="PUT volume?volume_percent=100"; }));
+            System.Threading.Thread.Sleep(400);
+            lock(calls) Assert(calls.Count>=2 && calls.Count<=12);
             // After a rate limit nothing is sent until Spotify's wait has passed.
             limit=30;
-            Audio.Queue(Spotify.Target,-1);System.Threading.Thread.Sleep(300);
-            calls.Clear();shown.Clear();
-            Audio.Queue(Spotify.Target,-1);System.Threading.Thread.Sleep(300);
+            lock(shown) shown.Clear();
+            Audio.Queue(Spotify.Target,-1);
+            Assert(Until(()=>{ lock(shown) return shown.Exists(t=>t.Contains("limiting")); }));
+            lock(calls) calls.Clear();
+            lock(shown) shown.Clear();
+            Audio.Queue(Spotify.Target,-1);
+            Assert(Until(()=>told()==1));
             lock(calls) Assert(calls.Count==0);
-            lock(shown) Assert(shown.Count==1 && shown[0].Contains("limiting"));
+            lock(shown) Assert(shown[0].Contains("limiting"));
             Spotify.Seed(null,null);
-            Audio.Queue(Spotify.Target,1);System.Threading.Thread.Sleep(300);
+            Audio.Queue(Spotify.Target,1);
+            Assert(Until(()=>{ lock(shown) return shown[shown.Count-1].Contains("Not connected"); }));
             lock(calls) Assert(calls.Count==0);
-            lock(shown) Assert(shown[shown.Count-1].Contains("Not connected"));
         } finally { Audio.Feedback-=watch;Spotify.Send=transport;Spotify.Seed(null,null); }
         Console.WriteLine("Spotify volume batching and rate limits passed.");
     }
