@@ -19,8 +19,17 @@ namespace KBHub {
             BackColor=UI.Bg;ForeColor=UI.Text;
             AutoScaleMode=AutoScaleMode.None;
         }
-        // The client area covers the whole window, so no frame is added to a client size.
-        protected override Size SizeFromClientSize(Size clientSize) { return clientSize; }
+        // The client area covers the whole window. When a minimised or maximised window returns,
+        // WinForms re-applies the remembered client size plus a frame that no longer exists,
+        // so the real size from before is put back instead.
+        Size normal;
+        int restoring;
+        protected override void SetBoundsCore(int x,int y,int width,int height,BoundsSpecified specified) {
+            if(restoring>0 && !normal.IsEmpty && WindowState==FormWindowState.Normal && (specified&BoundsSpecified.Size)!=0) {
+                width=normal.Width;height=normal.Height;
+            }
+            base.SetBoundsCore(x,y,width,height,specified);
+        }
         protected override void OnHandleCreated(EventArgs e) {
             base.OnHandleCreated(e);
             UI.Dark(this);
@@ -52,6 +61,13 @@ namespace KBHub {
                     long l=m.LParam.ToInt64();
                     var p=PointToClient(new Point((short)(l&0xffff),(short)((l>>16)&0xffff)));
                     m.Result=new IntPtr(Zone(p));
+                    return;
+                }
+                if(m.Msg==0x47) {
+                    // WM_WINDOWPOSCHANGED
+                    restoring++;
+                    try { base.WndProc(ref m); } finally { restoring--; }
+                    if(restoring==0 && IsHandleCreated && WindowState==FormWindowState.Normal) normal=Size;
                     return;
                 }
                 if(m.Msg==0x86) {

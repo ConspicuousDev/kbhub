@@ -80,6 +80,15 @@ static class Editor {
                 Require(!f.guardSwitch.Selected);
                 f.Navigate(0);Application.DoEvents();
                 Require(board.Visible && board.Selected.Code==65);
+                if(UI.Windows) {
+                    // The frameless window must come back at the size it had.
+                    var size=f.Size;
+                    foreach(var state in new[]{FormWindowState.Maximized,FormWindowState.Minimized,FormWindowState.Maximized}) {
+                        f.WindowState=state;Application.DoEvents();
+                        f.WindowState=FormWindowState.Normal;Application.DoEvents();
+                        Require(f.Size==size);
+                    }
+                }
                 f.Close();
             }
             using(var f=new MacroDialog(null,"F8",name=>name!="Taken")) {
