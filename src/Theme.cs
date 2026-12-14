@@ -190,6 +190,9 @@ namespace KBHub {
                     case "downa":l(10,4,10,16);l(6,12,10,16);l(14,12,10,16);break;
                     case "space":g.DrawLines(p,new[]{new PointF(4,8.5f),new PointF(4,12.5f),new PointF(16,12.5f),new PointF(16,8.5f)});break;
                     case "menu":Round(g,3.5f,3.5f,13,13,2,Color.Empty,color);l(6.5f,7.5f,13.5f,7.5f);l(6.5f,10,13.5f,10);l(6.5f,12.5f,13.5f,12.5f);break;
+                    case "record":g.FillEllipse(b,4.5f,4.5f,11,11);break;
+                    case "stop":Round(g,5,5,10,10,2.5f,color,Color.Empty);break;
+                    case "once":l(4,10,14,10);l(10.5f,6.5f,14,10);l(10.5f,13.5f,14,10);l(17,6,17,14);break;
                     case "mark":Round(g,2.5f,2.5f,4.5f,15,1.2f,color,Color.Empty);Round(g,9,2.5f,8.5f,6,1.2f,color,Color.Empty);
                         Round(g,9,10.5f,6,7,1.2f,color,Color.Empty);break;
                 }

@@ -204,6 +204,14 @@ namespace KBHub {
                 ((slots[0]>>9)==0?"":Combo.Name(slots[0]>>9)+" + ")+NameOf(slots[0]&511);
             float usage=Math.Min(190,UI.Measure(g,use,UI.Font(12.5f))+6),limit=w-104-usage-16;
             UI.Write(g,macro.Name,UI.Font(15,true),UI.Text,new RectangleF(64,y+9,limit-64,24));
+            if(macro.Mode!=Macro.Once) {
+                // Badge for macros that repeat.
+                string badge=macro.Mode==Macro.Hold?"While held":"Toggle";
+                float bx=Math.Min(limit-90,66+UI.Measure(g,macro.Name,UI.Font(15,true))+8),bw=UI.Measure(g,badge,UI.Font(11,true))+30;
+                UI.Round(g,bx,y+11,bw,20,10,UI.On,Color.Empty);
+                UI.Glyph(g,macro.Mode==Macro.Hold?"cw":"power",bx+6,y+14,UI.Blue,.7f);
+                UI.Write(g,badge,UI.Font(11,true),UI.Blue,new RectangleF(bx+22,y+11,bw-22,20));
+            }
             UI.Write(g,use,UI.Font(12.5f),slots.Count==0?UI.Faint:UI.Sub,new RectangleF(w-104-usage,y,usage,66),2);
             float x=66;
             var steps=macro.Steps??new Step[0];
@@ -213,7 +221,7 @@ namespace KBHub {
                 if(step.Wait>0) parts.Add(step.Wait+" ms");
                 else {
                     for(int bit=0;bit<4;bit++) if((step.Mask&(1<<bit))!=0) parts.Add(Combo.Labels[bit]);
-                    parts.Add(Layouts.Name(step.Key));
+                    parts.Add(Layouts.Name(step.Key)+(step.Dir==1?" ↓":step.Dir==2?" ↑":""));
                 }
                 float need=parts.Sum(t=>UI.Measure(g,t,UI.Font(11.5f,true))+14)+16;
                 if(x+need>limit-26) { Chip(g,"+"+(steps.Length-n)+" more",x,y+36,true);break; }

@@ -56,7 +56,7 @@ static class Shots {
             var p=new Profile {Name="Work",FilePath=Path.Combine(dir.FullName,"work.json")};
             var copy=new Macro {Name="Copy line",Script="Home\nShift + End\nCtrl + C"};
             var paste=new Macro {Name="Screenshot and paste",Script="Shift + Win + S\nWait 800\nCtrl + V\nWait 100\nEnter"};
-            var spare=new Macro {Name="Refresh",Script="F5"};
+            var spare=new Macro {Name="Sprint jump",Script="Down L Shift\nDown W\nWait 120\nSpace\nWait 300\nUp W\nUp L Shift",Mode=Macro.Hold,Repeat=80};
             foreach(var m in new[]{copy,paste,spare}) m.Compile();
             p.Macros[-1]=copy;p.Macros[-2]=paste;p.Macros[-3]=spare;
             p.Bindings[65]=66;p.Bindings[112]=-1;p.Bindings[Combo.Slot(113,1)]=-2;p.Bindings[20]=0;
@@ -83,7 +83,15 @@ static class Shots {
                 f.Navigate(1);Pump(90);Save(f,"page-changing");
                 Pump(500);Save(f,"macros");
                 f.BeginInvoke((Action)(()=>{Pump(80);Save(f,"sheet-opening");}));
-                Modal(f,"macro-editor",()=>{using(var d=new MacroDialog(paste,null)) d.Ask(f);});
+                Modal(f,"macro-editor",()=>{using(var d=new MacroDialog(spare,null)) d.Ask(f);});
+                Modal(f,"macro-recording",()=>{using(var d=new MacroDialog(null,"F8")) {
+                    d.Shown+=(s,e)=>{
+                        d.StartRecording(false);
+                        long at=0;
+                        foreach(int code in new[]{162,67,-67,-162,162,86,-86,-162,13,-13}) d.Captured(Math.Abs(code),code<0,at+=70);
+                    };
+                    d.Ask(f);
+                }});
                 Modal(f,"confirm",()=>Sheet.Confirm(f,"Delete Work?","The profile and its assignments are removed from this computer. Export it first to keep a copy.","Delete profile",true));
                 f.Navigate(2);Pump(600);Save(f,"settings");
                 f.Fail("This is how an error is reported.");Pump(500);Save(f,"notice");

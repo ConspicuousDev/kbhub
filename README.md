@@ -45,7 +45,7 @@ Matching uses the exact modifier set, with left and right treated alike. Unassig
 
 ## Macros
 
-Open the action menu for a key or a roller direction, then choose **New macro**. Give it a name and use **+ Key** or **Wait** to insert a step after the selected one. Choose its modifiers, key or wait duration. The arrows move the selected step and the trash icon deletes it. For example, to select and copy text, create these three steps:
+Open the action menu for a key or a roller direction, then choose **New macro**. Give it a name, then click **Record** and press the keys. Click **Stop** with the mouse when done. While recording, the keys go only to the recorder. With **Timing** on, every press, release and pause is kept. With it off, the recording collapses into plain taps such as Ctrl + C. You can also use **+ Key** or **Wait** to insert a step after the selected one, then choose its modifiers, key or wait duration. A key step is a **Tap**, a **Hold** that keeps the key down, or a **Release**. Anything still held when the macro ends or is stopped is released. The arrows move the selected step and the trash icon deletes it. For example, to select and copy text, create these three steps:
 
 ```text
 Ctrl+A
@@ -53,11 +53,15 @@ Wait 100
 Ctrl+C
 ```
 
+Hold and release steps are written as `Down W` and `Up W` in an exported profile.
+
+**Trigger** sets how the key runs it. **Once** runs per press. **While held** repeats until you let go and finishes the run in progress. **Toggle** repeats until you press the key again. Esc also stops a repeating macro. **Repeat every** is the pause between runs, from 20 milliseconds. Only one macro repeats at a time.
+
 **Save and assign** attaches the sequence to the selected combination. Pick its name from any other action menu to reuse it. The **Macros** page lists the profile's shared definitions with their steps and the keys that use them. **New macro** there creates one without assigning it. Editing a macro updates all uses. Deleting removes all its assignments. Remapping pauses while the editor is open.
 
-Steps are key taps, shortcuts and waits in milliseconds. No shell commands or background recording. Use up to 100 steps with at most 10 seconds per wait and 30 seconds total waiting time. The active application receives each step. Press Esc during a wait, pause remapping or switch profiles to discard pending steps. Repeated triggers queue up to 400 pending steps. Keyboard auto-repeat does not repeat a macro. Each roller event can trigger one.
+Steps are key taps, shortcuts and waits in milliseconds. No shell commands. Keys are recorded only between Record and Stop in the editor. Use up to 100 steps with at most 10 seconds per wait and 30 seconds total waiting time. The active application receives each step. Press Esc during a wait, pause remapping or switch profiles to discard pending steps. Repeated triggers queue up to 400 pending steps. Keyboard auto-repeat does not repeat a macro. Each roller event can trigger one.
 
-KBHub 0.6 reads profiles from 0.2 through 0.5.1. Adding a macro or combination upgrades that profile to version 2. Export a backup first if you need to return to 0.2. Review imported shortcuts before enabling them.
+KBHub 0.7 reads profiles from 0.2 through 0.6. Adding a macro or combination upgrades that profile to version 2. A macro that repeats or uses hold and release steps upgrades it to version 4, which 0.6 and older cannot open. Export a backup first if you need to return to an older build. Review imported shortcuts before enabling them.
 
 ## Roller test
 

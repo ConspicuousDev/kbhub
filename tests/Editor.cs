@@ -109,8 +109,37 @@ static class Editor {
                 name.Text="Taken";
                 Require(!save.Enabled);
                 name.Text="Refresh";
+                // Recorded keys land after the selected step, with timing kept by default.
+                f.StartRecording(false);
+                Require(f.Recording && !save.Enabled && !buttons.Single(t=>t.Text=="Key").Enabled);
+                f.Captured(162,false,0);f.Captured(67,false,40);f.Captured(67,false,60);f.Captured(67,true,90);f.Captured(162,true,130);
+                f.StopRecording();
+                Require(!f.Recording && save.Enabled);
+                buttons.Single(t=>t.Text=="Toggle").PerformClick();
+                var every=f.Controls.OfType<Field>().Single(c=>c.AccessibleName=="Repeat delay in milliseconds");
+                Require(every.Visible && every.Text=="50");
+                every.Text="5";
+                Require(!save.Enabled);
+                every.Text="75";
                 save.PerformClick();
-                Require(f.Result.Name=="Refresh" && f.Result.Steps[0].Wait==100 && f.Result.Steps[1].Mask==1);
+                var made=f.Result;
+                Require(made.Name=="Refresh" && made.Mode==Macro.Toggle && made.Repeat==75 && made.Steps.Length==9);
+                Require(made.Steps[0].Wait==100 && made.Steps[1].Dir==1 && made.Steps[1].Key==162 && made.Steps[2].Wait==40 &&
+                    made.Steps[5].Dir==2 && made.Steps[5].Key==67 && made.Steps[8].Mask==1);
+                f.Close();
+            }
+            using(var f=new MacroDialog(null,"F8")) {
+                f.Show(); Application.DoEvents();
+                var buttons=f.Controls.OfType<Tile>();
+                buttons.Single(t=>t.Text=="Timing").PerformClick();
+                f.StartRecording(false);
+                f.Captured(162,false,0);f.Captured(67,false,40);f.Captured(67,true,90);f.Captured(162,true,130);f.Captured(65,false,200);f.Captured(65,true,260);
+                f.StopRecording();
+                // A selected tap can become a hold. Modifiers cannot become taps.
+                buttons.Single(t=>t.Text=="Hold").PerformClick();
+                buttons.Single(t=>t.Text=="Save and assign").PerformClick();
+                Require(f.Result.Mode==Macro.Once && f.Result.Repeat==0 && f.Result.Steps.Length==2 &&
+                    f.Result.Steps[0].Mask==1 && f.Result.Steps[0].Key==67 && f.Result.Steps[1].Key==65 && f.Result.Steps[1].Dir==1);
                 f.Close();
             }
             using(var dialog=new MacroDialog(null,null)) {
@@ -119,7 +148,7 @@ static class Editor {
                 Escape(dialog);
                 Require(!dialog.Visible && dialog.Result==null);
             }
-            Console.WriteLine("Editor, pages, category navigation, audio picker, macro editor and Escape passed.");
+            Console.WriteLine("Editor, pages, category navigation, audio picker, macro editor, recording and Escape passed.");
         } finally { dir.Delete(true); }
     }
 }

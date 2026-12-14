@@ -37,6 +37,83 @@ static class Tests {
         }
         Console.WriteLine("Stable release selection and installer verification passed.");
     }
+    static void Pump(int ms) {
+        var end=DateTime.UtcNow.AddMilliseconds(ms);
+        while(DateTime.UtcNow<end) { System.Windows.Forms.Application.DoEvents();System.Threading.Thread.Sleep(2); }
+    }
+    static Macro Build(string script,int mode=0,int repeat=0) {
+        var m=new Macro {Name="Test",Script=script,Mode=mode,Repeat=repeat};
+        m.Compile();
+        return m;
+    }
+    static void CheckMacros() {
+        var parsed=Build("Down L_Shift\nA\nWait 20\nUp L_Shift".Replace('_',' '));
+        Assert(parsed.Steps.Length==4 && parsed.Steps[0].Dir==1 && parsed.Steps[0].Key==160 && parsed.Steps[3].Dir==2 && parsed.Extended);
+        Assert(!Build("Ctrl+C").Extended && Build("Ctrl+C",Macro.Toggle).Extended);
+        Assert(Macro.Write(parsed.Steps).Replace("\r","")=="Down L Shift\nA\nWait 20\nUp L Shift");
+        foreach(string bad in new[]{"L Shift","Down Nothing","Up"}) {
+            try { Build(bad); throw new Exception("Bad step accepted"); } catch(FormatException) {}
+        }
+        try { Build("A",3); throw new Exception("Bad trigger accepted"); } catch(FormatException) {}
+
+        var rec=new Recorder();
+        Assert(!rec.Feed(65,true,0) && !rec.Feed(7,false,0));
+        Assert(rec.Feed(162,false,0) && rec.Feed(67,false,50) && !rec.Feed(67,false,80) && rec.Feed(67,true,120) && rec.Feed(162,true,200));
+        Assert(rec.Feed(91,false,300) && rec.Feed(91,true,350));
+        var taps=rec.Build(false);
+        Assert(taps.Count==3 && taps[0].Key==67 && taps[0].Mask==1 && taps[0].Dir==0 && taps[1].Key==91 && taps[1].Dir==1 && taps[2].Dir==2);
+        var timed=rec.Build(true);
+        Assert(timed.Count==11 && timed[0].Dir==1 && timed[1].Wait==50 && timed[4].Dir==2 && timed[4].Key==67 && timed[7].Wait==100);
+        Build(Macro.Write(taps));Build(Macro.Write(timed));
+
+        string events="";
+        using(var r=new Remapper((key,up)=>{events+=key+(up?"-":"+");return true;})) {
+            // Keys a macro leaves held are released when it ends or is cancelled.
+            r.Macros[-1]=Build("Down A\nB");
+            r.Macros[-2]=Build("Down A\nWait 5000\nUp A");
+            r.Map[112]=-1;r.Map[113]=-2;
+            Assert(r.Process(112,0,0) && r.Process(112,128,0) && events=="65+66+66-65-");
+            events="";
+            Assert(r.Process(113,0,0) && events=="65+" && r.Playing);
+            r.Cancel();
+            Assert(events=="65+65-" && !r.Playing);
+            r.Process(113,128,0);
+
+            // Toggle repeats until the next press.
+            r.Macros[-3]=Build("C",Macro.Toggle,20);
+            r.Map[114]=-3;
+            events="";
+            Assert(r.Process(114,0,0) && r.Process(114,128,0) && events=="67+67-" && r.Looping);
+            Pump(250);
+            int runs=events.Length/6;
+            Assert(runs>=3 && r.Looping);
+            Assert(r.Process(114,0,0) && !r.Looping && r.Process(114,128,0));
+            string stopped=events;
+            Pump(120);
+            Assert(events==stopped);
+
+            // Hold repeats while the key is down and finishes the run in progress.
+            r.Macros[-4]=Build("Down D\nWait 40\nUp D",Macro.Hold,20);
+            r.Map[115]=-4;
+            events="";
+            Assert(r.Process(115,0,0) && r.Process(115,0,0) && events=="68+" && r.Looping);
+            Pump(250);
+            Assert(events.Length>=18 && r.Looping);
+            Assert(r.Process(115,128,0) && !r.Looping);
+            Pump(200);
+            Assert(events.EndsWith("68-") && events.Length%6==0 && !r.Playing);
+            stopped=events;
+            Pump(120);
+            Assert(events==stopped);
+
+            // Esc stops a repeating macro.
+            events="";
+            r.Process(114,0,0);r.Process(114,128,0);
+            Assert(r.Looping && r.Process(27,0,0) && !r.Looping);
+            r.Process(27,128,0);
+        }
+        Console.WriteLine("Macro steps, recording and trigger modes passed.");
+    }
     public static void Main() {
         CheckUpdates();
         string events="";
@@ -92,6 +169,7 @@ static class Tests {
             Assert(events=="162+65+65-162-162+67+67-162-");
             Assert(!r.Process(65,16,Remapper.OwnTag));
         }
+        CheckMacros();
         var sessions=new Dictionary<string,float>{{"Spotify",.50f},{"Discord",.70f},{"Game",.80f}};
         var changes=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
         using(var r=new Remapper((key,up)=>{throw new Exception("Unexpected global volume key");})) {
@@ -161,6 +239,11 @@ static class Tests {
             loaded.FilePath=p.FilePath;
             loaded.DeleteMacro(loaded.Bindings[slot]);
             Assert(!Profile.Read(p.FilePath).Bindings.ContainsKey(slot));
+            p.SaveMacro(0,new Macro {Name="Spam",Script="Down A\nWait 30\nUp A",Mode=Macro.Hold,Repeat=80},Combo.Slot(65,1));
+            var modern=Profile.Read(p.FilePath);
+            var spam=modern.Macros.Values.Single(m=>m.Name=="Spam");
+            Assert(modern.Version==4 && spam.Mode==Macro.Hold && spam.Repeat==80 && spam.Steps[0].Dir==1);
+            p.DeleteMacro(p.Bindings[Combo.Slot(65,1)]);
             try { p.SaveMacro(0,new Macro {Name="Invalid",Script="Wait -1"},slot); throw new Exception("Bad macro accepted"); }
             catch(FormatException) { Assert(p.Macros.Count==1 && p.Bindings[slot]==-1); }
             File.WriteAllText(backup,"{\"Name\":\"Legacy\",\"Version\":1,\"Bindings\":[{\"Key\":175,\"Value\":176}]}");

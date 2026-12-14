@@ -51,14 +51,42 @@ namespace KBHub {
         int Mask {
             get { int mask=0; foreach(int key in physical) mask|=Combo.Bit(key); return mask; }
         }
+        // Keys held down by macro steps, and the macro that is repeating, if any.
+        readonly HashSet<int> pressed=new HashSet<int>();
+        static readonly Step Again=new Step();
+        Macro loop;
+        int loopKey;
+        public bool Looping { get { return loop!=null; } }
+        void Lift() {
+            foreach(int key in new List<int>(pressed)) send(key,true);
+            pressed.Clear();
+        }
         public void Cancel() {
             if(timer!=null) timer.Stop();
             pending.Clear();
+            loop=null;
+            Lift();
+        }
+        bool Press(int key,bool up) {
+            if(!send(key,up)) return false;
+            if(up) pressed.Remove(key); else pressed.Add(key);
+            return true;
         }
         void Play() {
             if(timer!=null) timer.Stop();
-            while(pending.Count>0) {
+            while(true) {
+                if(pending.Count==0) {
+                    // Nothing stays held between runs.
+                    Lift();
+                    if(loop==null) return;
+                    pending.Enqueue(new Step {Wait=Math.Max(20,loop.Repeat)});
+                    pending.Enqueue(Again);
+                }
                 var step=pending.Dequeue();
+                if(step==Again) {
+                    if(loop!=null) foreach(var next in loop.Steps) pending.Enqueue(next);
+                    continue;
+                }
                 if(step.Wait!=0) {
                     if(timer==null) {
                         timer=new System.Windows.Forms.Timer();
@@ -68,16 +96,30 @@ namespace KBHub {
                     timer.Start();
                     return;
                 }
-                if(!Tap(step.Key,step.Mask)) { Report("Macro output failed"); Cancel(); return; }
+                if(!(step.Dir==0?Tap(step.Key,step.Mask):Press(step.Key,step.Dir==2))) { Report("Macro output failed"); Cancel(); return; }
             }
         }
-        bool Trigger(int id) {
+        bool Trigger(int id,int key) {
             Macro m;
             if(!Macros.TryGetValue(id,out m)) return false;
+            if(loop==m) {
+                // A second press ends a toggled macro at once. A held one is already running.
+                if(m.Mode==Macro.Toggle) Cancel();
+                else loopKey=key;
+                return true;
+            }
             if(pending.Count+m.Steps.Length>400) { Report("Macro queue full"); return true; }
+            if(m.Mode!=Macro.Once) {
+                if(loop!=null) Cancel();
+                loop=m;loopKey=key;
+            }
             foreach(var step in m.Steps) pending.Enqueue(step);
             if(!Playing) Play();
             return true;
+        }
+        // A held macro finishes the run in progress, then stops.
+        void Released(int key) {
+            if(loop!=null && loop.Mode==Macro.Hold && loopKey==key) loop=null;
         }
         // Temporarily lift the trigger modifiers so Ctrl + roller mapped to
         // scrolling cannot accidentally zoom. Keep the whole tap in one batch.
@@ -153,7 +195,7 @@ namespace KBHub {
         internal bool Route(int key,bool up) {
             int target;
             if(tapped.Contains(key)) {
-                if(up) tapped.Remove(key);
+                if(up) { tapped.Remove(key);Released(key); }
                 else if(key==174 || key==175) tapped.Remove(key);
                 else return true;
                 if(up) return true;
@@ -179,7 +221,7 @@ namespace KBHub {
                     return true;
                 }
                 if(target<0 || exact) {
-                    if(!(target<0 ? Trigger(target) : Tap(target,0))) { Report("The combination could not run"); return false; }
+                    if(!(target<0 ? Trigger(target,key) : Tap(target,0))) { Report("The combination could not run"); return false; }
                     tapped.Add(key);
                     return true;
                 }
@@ -200,6 +242,38 @@ namespace KBHub {
             handle=IntPtr.Zero;
             foreach(int target in held.Values) send(target,true);
             held.Clear();
+        }
+    }
+
+    // Captures every physical key while a macro is being recorded and keeps it from the rest of the system.
+    sealed class KeyWatch : IDisposable {
+        delegate IntPtr Callback(int n,IntPtr message,IntPtr data);
+        [DllImport("user32.dll",SetLastError=true)] static extern IntPtr SetWindowsHookEx(int id,Callback cb,IntPtr module,uint thread);
+        [DllImport("kernel32.dll")] static extern IntPtr GetModuleHandle(string name);
+        [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr handle);
+        [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr handle,int n,IntPtr msg,IntPtr data);
+        readonly Callback callback;
+        readonly Action<int,bool> seen;
+        IntPtr handle;
+        public KeyWatch(Action<int,bool> onKey) {
+            seen=onKey;callback=Hook;
+            handle=SetWindowsHookEx(13,callback,GetModuleHandle(null),0);
+            if(handle==IntPtr.Zero) throw new Win32Exception();
+        }
+        IntPtr Hook(int n,IntPtr msg,IntPtr data) {
+            if(n>=0) {
+                int key=Marshal.ReadInt32(data),flags=Marshal.ReadInt32(data,8);
+                if((flags&16)==0) {
+                    if(key==13 && (flags&1)!=0) key=269;
+                    seen(key,(flags&128)!=0);
+                    return new IntPtr(1);
+                }
+            }
+            return CallNextHookEx(handle,n,msg,data);
+        }
+        public void Dispose() {
+            if(handle!=IntPtr.Zero) UnhookWindowsHookEx(handle);
+            handle=IntPtr.Zero;
         }
     }
 

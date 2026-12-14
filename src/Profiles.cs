@@ -36,7 +36,7 @@ namespace KBHub {
         public void Validate() {
             if(Version==1 && Macros==null) Macros=new Dictionary<int,Macro>();
             if(Version<3 && AudioApps==null) AudioApps=new Dictionary<int,string>();
-            if((Version<1 || Version>3) || AudioApps==null || Macros==null || Macros.Count>64 ||
+            if((Version<1 || Version>4) || AudioApps==null || Macros==null || Macros.Count>64 ||
                Macros.Any(p=>p.Key>=0 || p.Value==null) || String.IsNullOrWhiteSpace(Name) || Name.Length>48 ||
                Name.Any(Char.IsControl) || Bindings==null ||
                Bindings.Any(p=> p.Key<0 || p.Key>=8192 || !Layouts.Keys.ContainsKey(p.Key&511) ||
@@ -65,6 +65,7 @@ namespace KBHub {
         public void Write(string file) {
             if(Macros.Count!=0 || Bindings.Keys.Any(k=>k>=512)) Version=2;
             if(AudioApps.Count>0) Version=3;
+            if(Macros.Values.Any(m=>m.Extended)) Version=4;
             Validate();
             string temp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
             try {
