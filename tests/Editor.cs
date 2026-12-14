@@ -18,6 +18,11 @@ static class Editor {
         Application.DoEvents();
         Require(!button.MenuOpen);
     }
+    static void Escape(Form form) {
+        form.GetType().GetMethod("ProcessCmdKey",BindingFlags.Instance|BindingFlags.NonPublic)
+            .Invoke(form,new object[]{new Message(),Keys.Escape});
+        Application.DoEvents();
+    }
     [STAThread]
     static void Main() {
         var dir=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")));
@@ -34,6 +39,28 @@ static class Editor {
                 Require(up.Text=="Previous track");
                 tools.Single(t=>t.AccessibleName=="Reset both directions").PerformClick();
                 Require(up.Text=="Volume up");
+                Pick(up,"",Keys.Down,Keys.Down,Keys.Down,Keys.Enter,Keys.Down,Keys.Down,Keys.Enter);
+                Require(up.Text=="Mute");
+                tools.Single(t=>t.AccessibleName=="Reset both directions").PerformClick();
+                f.ListAudio=()=>new[]{"Discord","Spotify","Game"};
+                var volume=tools.Single(b=>b.Text=="App volume");
+                volume.PerformClick();Application.DoEvents();
+                var picker=Application.OpenForms.OfType<Picker>().Single();
+                var input=picker.Controls.OfType<TextBox>().Single();
+                for(int i=0;i<30;i++){System.Threading.Thread.Sleep(10);Application.DoEvents();}
+                input.Text="Spotify";
+                typeof(Picker).GetMethod("ProcessCmdKey",BindingFlags.Instance|BindingFlags.NonPublic)
+                    .Invoke(picker,new object[]{new Message(),Keys.Enter});
+                Application.DoEvents();
+                Require(up.Text=="Spotify  +" && tools.Any(t=>t.Text=="Spotify  −"));
+                tools.Single(t=>t.AccessibleName=="Reset both directions").PerformClick();
+                Pick(up,"",Keys.Escape);
+                var board=f.Controls.OfType<Board>().Single();
+                Require(board.Selected!=null && up.Visible);
+                Escape(f);
+                Require(board.Selected==null && !up.Visible);
+                board.Pick(board.KeysShown.Single(k=>k.Code==65));
+                Require(up.Visible && board.Selected.Code==65);
                 f.Close();
             }
             using(var f=new MacroDialog(null,"F8")) {
@@ -47,7 +74,11 @@ static class Editor {
                 Require(f.Result.Steps[0].Wait==100 && f.Result.Steps[1].Mask==1);
                 f.Close();
             }
-            Console.WriteLine("Editor smoke tests passed.");
+            using(var dialog=new MacroDialog(null,"F8")) {
+                dialog.Show();Application.DoEvents();Escape(dialog);
+                Require(!dialog.Visible && dialog.Result==null);
+            }
+            Console.WriteLine("Editor, category navigation, audio picker and Escape passed.");
         } finally { dir.Delete(true); }
     }
 }

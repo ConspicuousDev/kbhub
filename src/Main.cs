@@ -20,7 +20,7 @@ namespace KBHub {
         Label selection,detail,second,hint;
         readonly ToolTip tips=new ToolTip {InitialDelay=400,ReshowDelay=80};
         Model shown;
-        Tile cancel;
+        Tile cancel,audio;
         Tile toggle,devices,profileMenu,up,down,edit,reset,tracks,scroll;
         Profile Current;
         readonly Tile[] mods=new Tile[4];
@@ -68,7 +68,7 @@ namespace KBHub {
                 string name=entry.Value.Name;
                 m.Add("Edit "+name,()=>MacroEdit(id,source),"edit");
                 m.Add("Delete "+name,()=>{
-                    if(MessageBox.Show(this,"Remove "+name+" and all its assignments?","KBHub",MessageBoxButtons.YesNo,
+                    if(MessageBox.Show(this,"Remove "+name+" and all its assignments?","KBHub",MessageBoxButtons.YesNoCancel,
                         MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes) {
                         engine.Cancel(); Current.DeleteMacro(id); UpdateState(); SelectCap(board.Selected);
                     }
@@ -134,6 +134,14 @@ namespace KBHub {
             if(profiles.Count>1) m.Add("Delete profile",DeleteProfile,"delete");
             m.Open();
         }
+        static string Category(int code) {
+            if(code>=173 && code<=179) return "Audio & media";
+            if(code>=96 && code<=111 || code==144 || code==269) return "Number pad";
+            if(code>=112 && code<=123) return "Function keys";
+            if((code>=48 && code<=90) || code>=186 || code==32) return "Typing";
+            if((code>=33 && code<=40) || code==Remapper.ScrollUp || code==Remapper.ScrollDown) return "Navigation & scrolling";
+            return "Editing & modifiers";
+        }
         void Actions(Tile anchor,int source) {
             SelectCap(board.KeysShown.First(k=>k.Code==source));
             var m=new Picker(anchor);
@@ -141,18 +149,71 @@ namespace KBHub {
             bool assigned=Current.Bindings.TryGetValue(Slot(source),out target);
             m.Add(mask==0 ? "Restore default" : "Use base action",()=>Reset(source),"reset",!assigned);
             m.Add("Choose on keyboard",Choose,"keyboard");
+            m.Add("Disable",()=>Bind(0),"off",assigned&&target==0);
+            var codes=Layouts.Keys.Keys.Concat(new[]{Remapper.ScrollUp,Remapper.ScrollDown});
+            foreach(string category in new[]{"Audio & media","Navigation & scrolling","Typing",
+                    "Editing & modifiers","Function keys","Number pad"}) {
+                bool sound=category=="Audio & media";
+                m.Category(category,sound?"vol":category.StartsWith("Nav")?"scroll":"keyboard");
+                if(sound) {
+                    m.Add("App volume up",()=>AudioPicker(anchor,source,Audio.Raise),"vol",assigned&&target==Audio.Raise);
+                    m.Add("App volume down",()=>AudioPicker(anchor,source,Audio.Lower),"vol",assigned&&target==Audio.Lower);
+                }
+                foreach(int id in codes.Where(c=>Category(c)==category).OrderBy(c=>category=="Typing"?NameOf(c):c.ToString("D4"))) {
+                    int code=id;
+                    m.Add(NameOf(id),()=>Bind(code),UI.Icon(code),assigned&&code==target);
+                }
+            }
+            m.Category("Macros","macro");
             m.Add("New macro",()=>MacroEdit(0,source),"add");
             foreach(var pair in Current.Macros) {
                 int id=pair.Key;
-                m.Add(pair.Value.Name,()=>Bind(id),"macro",assigned&&target==id);
-            }
-            m.Add("Disable",()=>Bind(0),"off",assigned&&target==0);
-            var top=new[]{175,174,173,179,176,177,Remapper.ScrollUp,Remapper.ScrollDown,33,34};
-            foreach(int id in top.Concat(Layouts.Keys.Keys.Except(top).OrderBy(NameOf))) {
-                int code=id;
-                m.Add(NameOf(id),()=>Bind(code),UI.Icon(code),assigned&&code==target);
+                m.Add(pair.Value.Name,()=>Bind(id),"macro",assigned&&id==target);
             }
             m.Open();
+        }
+        internal Func<string[]> ListAudio=Audio.Applications;
+        void AudioPicker(Tile anchor,int source=0,int action=0) {
+            var m=new Picker(anchor,true,7);
+            Action<string> apply=app=>{
+                var changes=new Dictionary<int,int>();
+                if(source==0) {changes[Slot(175)]=Audio.Raise;changes[Slot(174)]=Audio.Lower;}
+                else changes[Slot(source)]=action;
+                Current.AssignMany(changes,app);
+                UpdateState(); SelectCap(board.Selected);
+            };
+            if(source==0) m.Add("System volume",()=>Pair(175,174),"vol");
+            m.Add("Choose an .exe file…",()=>{
+                using(var d=new OpenFileDialog {Title="Select audio app",Filter="Applications|*.exe",CheckFileExists=true})
+                    if(d.ShowDialog(this)==DialogResult.OK) apply(Path.GetFileNameWithoutExtension(d.FileName));
+            },"add");
+            string selected;
+            Current.AudioApps.TryGetValue(Slot(source==0?175:source),out selected);
+            var saved=Current.AudioApps.Values.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            foreach(string app in saved) m.Add(app,()=>apply(app),"vol",Audio.Matches(app,selected));
+            m.Open();
+            LoadApps(m,saved,apply);
+        }
+        async void LoadApps(Picker menu,string[] saved,Action<string> apply) {
+            try {
+                var names=await System.Threading.Tasks.Task.Run(ListAudio);
+                if(menu.IsDisposed || !menu.Visible) return;
+                foreach(string app in names.Except(saved,StringComparer.OrdinalIgnoreCase))
+                    menu.Add(app,()=>apply(app),"vol");
+                menu.Reload();
+            } catch(Exception) { /* Manual executable selection remains available. */ }
+        }
+        protected override bool ProcessCmdKey(ref Message msg,Keys key) {
+            if(key==Keys.Escape && side.Visible) {
+                side.Hide();
+                hint.Visible=cancel.Visible=board.Choosing=false;
+                board.Selected=null;
+                mask=board.Layer=0;
+                board.SetBounds(30,90,ClientSize.Width-60,ClientSize.Height-120);
+                board.Invalidate();
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg,key);
         }
         static string NameOf(int id) {
             switch(id) {
@@ -178,7 +239,7 @@ namespace KBHub {
             ClientSize=new Size(Math.Min(1330,Screen.PrimaryScreen.WorkingArea.Width-36),
                 Math.Min(744,Screen.PrimaryScreen.WorkingArea.Height-60));
             KeyPreview=true;
-            KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Escape && board.Choosing) SelectCap(board.Selected);};
+
             DoubleBuffered=true;
             Controls.Add(side);
             side.SetBounds(22,86,306,ClientSize.Height-108);
@@ -233,15 +294,17 @@ namespace KBHub {
             up.Height=down.Height=46;
             up.Outline=down.Outline=UI.Edge;
             edit=Btn(side,"Choose on keyboard",20,285,266,Choose,"keyboard");
-            tracks=Btn(side,"Skip tracks",20,380,143,()=>Pair(176,177),"next");
-            scroll=Btn(side,"Scroll",168,380,118,()=>Pair(Remapper.ScrollUp,Remapper.ScrollDown),"scroll");
+            audio=Btn(side,"App volume",20,358,266,()=>AudioPicker(audio),"vol",true);
+            audio.Outline=UI.Edge;
+            tracks=Btn(side,"Skip tracks",20,402,143,()=>Pair(176,177),"next");
+            scroll=Btn(side,"Scroll",168,402,118,()=>Pair(Remapper.ScrollUp,Remapper.ScrollDown),"scroll");
             tracks.BackColor=scroll.BackColor=edit.BackColor=Surface;
             tracks.Outline=scroll.Outline=edit.Outline=UI.Edge;
             library=Btn(side,"Macros",20,side.Height-65,266,Manage,"macro",true);
             library.Anchor=AnchorStyles.Left|AnchorStyles.Bottom;
             board.BackColor=Deep;
             board.Pick=SelectCap;
-            board.Assign=k=>Guard(()=>Bind(k.Code));
+            board.Assign=k=>Guard(()=>{if(board.Selected==null) SelectCap(k); else Bind(k.Code);});
             Controls.Add(board);
             board.SetBounds(361,118,ClientSize.Width-397,ClientSize.Height-217);
             board.Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Bottom;
@@ -291,7 +354,7 @@ namespace KBHub {
             board.Choosing=true;
             hint.Visible=cancel.Visible=true;
             hint.ForeColor=Accent;
-            hint.Text="Click the destination for "+NameOf(board.Selected.Code)+". Press Esc to cancel.";
+            hint.Text="Click the destination for "+NameOf(board.Selected.Code)+".";
             edit.Text="Cancel";
         }
         void Destination(Tile button,int source) {
@@ -300,12 +363,17 @@ namespace KBHub {
             bool inherited=!assigned && mask!=0;
             if(!assigned && !Current.Bindings.TryGetValue(source,out id)) id=source;
             button.IconName=UI.Icon(id);
-            button.Text=Target(id);
+            button.Text=Audio.IsVolume(id)?Current.AudioApps[assigned?Slot(source):source]+(id==Audio.Raise?"  +":"  −"):Target(id);
             button.ForeColor=inherited?Muted:UI.Text;
             Tip(button,NameOf(source)+" · "+(inherited?"Inherited from Base · ":"")+button.Text);
             button.Invalidate();
         }
         void SelectCap(Cap k) {
+            if(k==null) return;
+            if(!side.Visible && Visible) {
+                board.SetBounds(361,118,ClientSize.Width-397,ClientSize.Height-217);
+                side.Show();
+            }
             board.Selected=k;
             board.Choosing=false;
             board.Invalidate();
@@ -327,7 +395,7 @@ namespace KBHub {
             if(mask!=0 && !Current.Bindings.ContainsKey(Slot(source))) detail.Text+="   ·   Base";
             second.Text=mask!=0 && !Current.Bindings.ContainsKey(Slot(174))?"Turn down   ·   Base":"Turn down";
             Destination(up,source); Destination(down,174);
-            second.Visible=down.Visible=tracks.Visible=scroll.Visible=wheel;
+            second.Visible=down.Visible=tracks.Visible=scroll.Visible=audio.Visible=wheel;
             edit.Visible=!wheel;
             edit.Text="Choose on keyboard";
             Tip(reset,mask!=0 ? "Remove override" : wheel ? "Reset both directions" : "Reset key");
@@ -335,12 +403,17 @@ namespace KBHub {
             hint.Visible=cancel.Visible=false;
             int rise=0,fall=0;
             bool pair=wheel && Current.Bindings.TryGetValue(Slot(175),out rise) && Current.Bindings.TryGetValue(Slot(174),out fall);
+            audio.Selected=pair && rise==Audio.Raise && fall==Audio.Lower &&
+                Audio.Matches(Current.AudioApps[Slot(175)],Current.AudioApps[Slot(174)]);
+            audio.Text=audio.Selected?Current.AudioApps[Slot(175)]:"App volume";
+            Tip(audio,"Set volume for both directions");
+            audio.Invalidate();
             tracks.Selected=pair && rise==176 && fall==177;
             scroll.Selected=pair && rise==Remapper.ScrollUp && fall==Remapper.ScrollDown;
             tracks.Invalidate();scroll.Invalidate();
         }
         void UpdateState() {
-            engine.Map=Current.Bindings; engine.Macros=Current.Macros;
+            engine.AudioApps=Current.AudioApps; engine.Map=Current.Bindings; engine.Macros=Current.Macros;
             toggle.Selected=engine.Active;
             toggle.Invalidate();
         }
@@ -369,7 +442,7 @@ namespace KBHub {
             if(profiles.Count==1) throw new InvalidOperationException("Create another profile before deleting the last one.");
             var p=Current;
             if(MessageBox.Show(this,"Delete "+p.Name+" from this computer?","KBHub",
-                MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
+                MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
             File.Delete(p.FilePath);
             profiles.Remove(p); Use(profiles[0]);
         }

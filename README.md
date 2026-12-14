@@ -7,9 +7,19 @@ A small Windows keyboard editor with manual profiles. It opens directly on the k
 With .NET Framework 4.8 installed, run `build.cmd` in the repository root. It uses the framework C# compiler and runs the tests. Open `bin\KBHub.exe`. No installer or package restore is needed.
 
 1. Open the profile menu at the top to switch, rename, create, import, export or delete profiles. Remaps start paused. Switching profiles pauses them too.
-2. Click the source key. Right-click the destination on the board, or click **Choose on keyboard** and select a destination. Escape cancels. The sidebar action menu includes media controls, scrolling and **Disable**. The curved arrow resets the selection.
+2. Click the source key. Right-click the destination on the board, or click **Choose on keyboard** and select a destination. Esc dismisses the current picker or dialog. With no dialog open, Esc hides the assignment panel and expands the keyboard. Click a key to reopen it. The sidebar action menu includes media controls, scrolling and **Disable**. The curved arrow resets the selection.
 3. Turn on **Remapping**. Minimize to keep them active. Pause or exit to restore normal input. Use the mouse if you accidentally disable a necessary key.
 4. Edits save immediately in `%LOCALAPPDATA%\KBHub\Profiles`. **Export** writes one portable JSON file. **Import** validates it and creates a separate copy. Review imported assignments before enabling them.
+
+## App volume
+
+Start playback in the music app. With no modifiers selected, click the roller, open **App volume**, and select the player. Turn on **Remapping**. Each volume key press adjusts matching sessions by two percentage points, leaving other programs and master volume alone. If the app is missing from the list, select its executable with **Choose an .exe file**. KBHub reads the filename without launching it.
+
+To keep master volume available, select **Ctrl** and choose **App volume → System volume**. A single direction or any other key can use **Audio & media → App volume up** or **App volume down**. Search in the action picker works across all categories.
+
+KBHub uses the program's executable name across active output devices. Programs sharing a name, including multiple tabs in the same browser, cannot be separated. KBHub does not classify sound as music, chat or gameplay. Sessions without a single identifiable owner are skipped. When a target has no accessible audio session its binding does nothing. The app never substitutes system volume for a missing player. Pausing or closing KBHub restores native roller behavior.
+
+Audio targets save with the profile in version 3. Export a backup before adding a target if you need compatibility with older builds.
 
 ## Combinations
 
@@ -33,7 +43,7 @@ Ctrl+C
 
 Steps are key taps, shortcuts and waits in milliseconds. No shell commands or background recording. Use up to 100 steps with at most 10 seconds per wait and 30 seconds total waiting time. The active application receives each step. Press Esc during a wait, pause remapping or switch profiles to discard pending steps. Repeated triggers queue up to 400 pending steps. Keyboard auto-repeat does not repeat a macro. Each roller event can trigger one.
 
-KBHub 0.4 reads 0.2 and 0.3 profiles. Adding a macro or combination upgrades that profile to version 2. Export a backup first if you need to return to 0.2. Review imported shortcuts before enabling them.
+KBHub 0.5 reads 0.2 through 0.4 profiles. Adding a macro or combination upgrades that profile to version 2. Export a backup first if you need to return to 0.2. Review imported shortcuts before enabling them.
 
 ## Roller test
 
@@ -59,6 +69,7 @@ No device writes are implemented. Use the keyboard controls or G HUB for actuati
 ## Development
 
 - `src/Layout.cs` defines models and key geometry in keyboard units. Add model definitions and a detection match in `Devices.Detect` when introducing hardware. Keep the generic fallback available.
+- `src/Audio.cs` uses Windows Core Audio session volume on a worker thread.
 - `src/Input.cs` handles discovery and remapping. The native INPUT structure assumes x64.
 - `src/Board.cs` draws the keyboard and handles key selection. `src/Main.cs` owns the editor.
 - `src/Macros.cs` defines modifier encoding and validates steps. `src/MacroDialog.cs` edits named macros.

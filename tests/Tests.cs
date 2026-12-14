@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using KBHub;
 
@@ -69,6 +70,23 @@ static class Tests {
             Assert(events=="162+65+65-162-162+67+67-162-");
             Assert(!r.Process(65,16,Remapper.OwnTag));
         }
+        var sessions=new Dictionary<string,float>{{"Spotify",.50f},{"Discord",.70f},{"Game",.80f}};
+        var changes=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
+        using(var r=new Remapper((key,up)=>{throw new Exception("Unexpected global volume key");})) {
+            r.SendAudio=(app,ticks)=>changes[app]=ticks;
+            r.Map[175]=Audio.Raise;
+            r.AudioApps[175]="spotify";
+            r.Map[Combo.Slot(175,1)]=Audio.Lower;
+            r.AudioApps[Combo.Slot(175,1)]="Other";
+            Assert(r.Process(175,16,0) && r.Process(175,144,0));
+            r.Process(162,0,0);
+            Assert(r.Process(175,0,0) && r.Process(175,128,0));
+            Assert(changes["Other"]==-1 && changes["Spotify"]==1);
+            foreach(string key in sessions.Keys.ToArray())
+                Audio.Apply(changes,key,()=>sessions[key],value=>sessions[key]=value);
+            Assert(Math.Abs(sessions["Spotify"]-.52f)<.00001f && sessions["Discord"]==.70f && sessions["Game"]==.80f);
+            Assert(Audio.Adjust(.99f,2)==1f && Audio.Adjust(.01f,-2)==0f);
+        }
         CheckLayout(Logitech.Rapid,95);
         CheckLayout(Model.Generic,110);
         string dir=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString())).FullName;
@@ -90,6 +108,12 @@ static class Tests {
             Assert(scroll.Bindings[174]==Remapper.ScrollDown && scroll.Bindings[175]==Remapper.ScrollUp);
             try { p.Assign(99,999); throw new Exception("Accepted invalid binding"); }
             catch(InvalidDataException) { Assert(!p.Bindings.ContainsKey(99)); }
+            p.AssignMany(new Dictionary<int,int>{{175,Audio.Raise},{174,Audio.Lower}},"Spotify");
+            var music=Profile.Read(p.FilePath);
+            Assert(music.Version==3 && music.AudioApps[175]=="Spotify" && music.AudioApps[174]=="Spotify");
+            p.Assign(175,175);
+            Assert(!p.AudioApps.ContainsKey(175) && p.AudioApps.ContainsKey(174));
+            p.Assign(174,174);
             var macro=new Macro { Name="Copy",Script="Ctrl+C\nWait 100\nCtrl+V" };
             int slot=Combo.Slot(174,15);
             p.SaveMacro(0,macro,slot);
@@ -105,7 +129,7 @@ static class Tests {
             File.WriteAllText(backup,"{\"Name\":\"Invalid\",\"Version\":2,\"Bindings\":[]}");
             try { Profile.Read(backup); throw new Exception("Accepted unknown version"); }
             catch(InvalidDataException) {}
-            Console.WriteLine("Input routing, combinations, macros, layouts and profiles passed.");
+            Console.WriteLine("Audio isolation, input routing, combinations, macros, layouts and profiles passed.");
         } finally { Directory.Delete(dir,true); }
     }
 }

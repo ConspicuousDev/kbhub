@@ -66,7 +66,7 @@ namespace KBHub {
         }
         public static string Icon(int key) {
             switch(key) {
-                case 0:return "off"; case 174:case 175:return "vol"; case 173:return "mute";
+                case Audio.Raise:case Audio.Lower:return "vol";case 0:return "off"; case 174:case 175:return "vol"; case 173:return "mute";
                 case 179:return "play"; case 176:return "next"; case 177:return "prev";
                 case 1001:case 1002:return "scroll"; default:return key<0?"macro":"keyboard";
             }
@@ -142,10 +142,18 @@ namespace KBHub {
     // One selector for profiles, key actions, macro steps and saved combinations.
     sealed class Picker : Form {
         sealed class Option {
-            public string Name,Icon;
+            public string Name,Icon,Group;
+            public bool Folder;
             public Action Run;
             public bool Checked;
         }
+        string group;
+        readonly List<Option> groups=new List<Option>();
+        public void Category(string label,string icon) {
+            group=label;
+            groups.Add(new Option {Name=label,Icon=icon,Folder=true});
+        }
+        string current;
         readonly List<Option> items=new List<Option>();
         List<Option> visible;
         readonly Tile anchor;
@@ -160,7 +168,10 @@ namespace KBHub {
             int pos=(y-thumb/2)*(visible.Count-rows)/Math.Max(1,list.Height-thumb);
             ScrollRows(pos-first);
         }
-        public Picker(Tile button,bool search=true) {
+        readonly int preferred;
+        public void Reload() { RefreshItems(); }
+        public Picker(Tile button,bool search=true,int preferredRows=0) {
+            preferred=preferredRows;
             anchor=button;
             FormBorderStyle=FormBorderStyle.None; ShowInTaskbar=false;
             StartPosition=FormStartPosition.Manual; BackColor=UI.Field; Font=UI.Font(14);
@@ -199,14 +210,14 @@ namespace KBHub {
             FormClosed+=(s,e)=>{anchor.MenuOpen=false;anchor.Invalidate();};
         }
         public void Add(string name,Action run,string icon=null,bool check=false) {
-            items.Add(new Option {Name=name,Run=run,Icon=icon,Checked=check});
+            items.Add(new Option {Name=name,Run=run,Icon=icon,Checked=check,Group=group});
         }
         public void Open() {
             var point=anchor.PointToScreen(Point.Empty);
             var area=Screen.FromControl(anchor).WorkingArea;
             int above=point.Y-area.Top-12,below=area.Bottom-point.Y-anchor.Height-12;
             int header=filter==null?6:46;
-            rows=Math.Min(Math.Max(1,items.Count),Math.Min(9,Math.Max(1,(Math.Max(above,below)-header-8)/Row)));
+            rows=Math.Min(Math.Max(Math.Max(1,preferred),items.Count),Math.Min(9,Math.Max(1,(Math.Max(above,below)-header-8)/Row)));
             ClientSize=new Size(Math.Max(284,anchor.Width),header+rows*Row+6);
             list.Bounds=new Rectangle(5,header,Width-10,rows*Row);
             if(filter!=null) filter.Width=Width-54;
@@ -221,7 +232,11 @@ namespace KBHub {
         }
         void RefreshItems() {
             string q=filter==null?"":filter.Text.Trim();
-            visible=items.Where(i=>i.Name.IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0)
+            if(groups.Count!=0 && q=="") {
+                visible=items.Where(i=>i.Group==current).ToList();
+                if(current==null) visible.AddRange(groups);
+                else visible.Insert(0,new Option {Name=current,Icon="up",Folder=true});
+            } else visible=items.Where(i=>i.Name.IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0)
                 .OrderBy(i=>i.Name.Equals(q,StringComparison.OrdinalIgnoreCase)?0:
                     i.Name.StartsWith(q,StringComparison.OrdinalIgnoreCase)?1:2).ToList();
             index=q==""?Math.Max(0,visible.FindIndex(i=>i.Checked)):0;
@@ -235,6 +250,13 @@ namespace KBHub {
         void Dismiss() {if(!closing) {closing=true; Close();}}
         void Commit(int i) {
             if(i<0 || i>=visible.Count || closing) return;
+            if(visible[i].Folder) {
+                current=current==null?visible[i].Name:null;
+                RefreshItems();
+                first=0; index=current==null?0:1;
+                list.Invalidate();
+                return;
+            }
             var run=visible[i].Run;
             Dismiss();
             if(!anchor.IsDisposed) anchor.BeginInvoke((Action)(()=>{
@@ -242,6 +264,8 @@ namespace KBHub {
             }));
         }
         protected override bool ProcessCmdKey(ref Message msg,Keys key) {
+            if(key==Keys.Left && current!=null && filter.Text=="") { Commit(0);return true; }
+            if(key==Keys.Right && index<visible.Count && visible[index].Folder && current==null) {Commit(index);return true;}
             if(key==Keys.Enter) {Commit(index);return true;}
             if(key==Keys.Escape || key==Keys.Tab) {Dismiss();return true;}
             if(key==Keys.Up || key==Keys.Down || key==Keys.PageDown || key==Keys.PageUp) {
@@ -268,9 +292,16 @@ namespace KBHub {
                 int y=(i-first)*Row;
                 var item=visible[i];
                 if(i==index) UI.Round(g,1,y+1,list.Width-5,Row-2,6,UI.On,Color.Empty);
-                Color ink=item.Checked?UI.Blue:UI.Text;
+                Color ink=item.Folder&&current!=null?UI.Blue:item.Checked?UI.Blue:UI.Text;
                 int x=item.Icon==null?11:39;
                 if(item.Icon!=null) UI.Glyph(g,item.Icon,9,y+8,ink);
+                if(item.Folder && current==null) {
+                    using(var pen=new Pen(UI.Sub,1.6f)) {
+                        int right=list.Width-18;
+                        g.DrawLine(pen,right-4,y+13,right+1,y+18);
+                        g.DrawLine(pen,right+1,y+18,right-4,y+23);
+                    }
+                }
                 if(item.Checked) UI.Glyph(g,"tick",list.Width-30,y+8,UI.Blue);
                 TextRenderer.DrawText(g,item.Name,Font,new Rectangle(x,y,list.Width-x-32,Row),ink,
                     TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter);

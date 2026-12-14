@@ -170,6 +170,10 @@ namespace KBHub {
             Fill(steps.Count-1);
             Shown+=(s,e)=>{name.Focus();name.SelectAll();RefreshEditor();};
         }
+        protected override bool ProcessCmdKey(ref Message msg,Keys key) {
+            if(key==Keys.Escape) { DialogResult=DialogResult.Cancel; Close(); return true; }
+            return base.ProcessCmdKey(ref msg,key);
+        }
         protected override void Dispose(bool disposing) {
             if(disposing) tips.Dispose();
             base.Dispose(disposing);

@@ -12,8 +12,9 @@ namespace KBHub {
         [DataMember] public string Name="Default";
         [DataMember] public Dictionary<int,int> Bindings=new Dictionary<int,int>();
         [DataMember] public Dictionary<int,Macro> Macros=new Dictionary<int,Macro>();
+        [DataMember] public Dictionary<int,string> AudioApps=new Dictionary<int,string>();
         public string FilePath;
-        public string Target(int id) { return id<0 ? Macros[id].Name : Layouts.Name(id); }
+        public string Target(int id) { return Audio.IsVolume(id)?(id==Audio.Raise?"App volume up":"App volume down"):id<0 ? Macros[id].Name : Layouts.Name(id); }
         public void SaveMacro(int id,Macro macro,int slot) {
             var old=Macros;
             Macros=new Dictionary<int,Macro>(old);
@@ -33,12 +34,20 @@ namespace KBHub {
 
         public void Validate() {
             if(Version==1 && Macros==null) Macros=new Dictionary<int,Macro>();
-            if((Version!=1 && Version!=2) || Macros==null || Macros.Count>64 ||
+            if(Version<3 && AudioApps==null) AudioApps=new Dictionary<int,string>();
+            if((Version<1 || Version>3) || AudioApps==null || Macros==null || Macros.Count>64 ||
                Macros.Any(p=>p.Key>=0 || p.Value==null) || String.IsNullOrWhiteSpace(Name) || Name.Length>48 ||
                Name.Any(Char.IsControl) || Bindings==null ||
                Bindings.Any(p=> p.Key<0 || p.Key>=8192 || !Layouts.Keys.ContainsKey(p.Key&511) ||
-                  (p.Value!=0 && !Macros.ContainsKey(p.Value) && p.Value!=Remapper.ScrollUp && p.Value!=Remapper.ScrollDown && !Layouts.Keys.ContainsKey(p.Value))))
+                  (Audio.IsVolume(p.Value)?!AudioApps.ContainsKey(p.Key):p.Value!=0 && !Macros.ContainsKey(p.Value) && p.Value!=Remapper.ScrollUp && p.Value!=Remapper.ScrollDown && !Layouts.Keys.ContainsKey(p.Value))))
                 throw new InvalidDataException("Invalid or unsupported KBHub profile.");
+            foreach(var app in AudioApps) {
+                int id;
+                if(!Bindings.TryGetValue(app.Key,out id) || !Audio.IsVolume(id) ||
+                   String.IsNullOrWhiteSpace(app.Value) || app.Value.Length>255 ||
+                   app.Value.IndexOfAny(Path.GetInvalidFileNameChars())>=0 || app.Value.Contains("/") || app.Value.IndexOf((char)92)>=0)
+                    throw new InvalidDataException("Invalid audio application.");
+            }
             foreach(var macro in Macros.Values) macro.Compile();
             if(Macros.Values.Select(m=>m.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=Macros.Count)
                 throw new InvalidDataException("Choose a unique macro name.");
@@ -54,6 +63,7 @@ namespace KBHub {
         }
         public void Write(string file) {
             if(Macros.Count!=0 || Bindings.Keys.Any(k=>k>=512)) Version=2;
+            if(AudioApps.Count>0) Version=3;
             Validate();
             string temp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
             try {
@@ -69,15 +79,19 @@ namespace KBHub {
         public void Assign(int source,int target) {
             AssignMany(new Dictionary<int,int> { {source,target} });
         }
-        public void AssignMany(Dictionary<int,int> changes) {
+        public void AssignMany(Dictionary<int,int> changes,string audioApp=null) {
+            var oldApps=AudioApps;
+            AudioApps=new Dictionary<int,string>(oldApps);
             var old=Bindings;
             Bindings=new Dictionary<int,int>(old);
             foreach(var change in changes) {
+                AudioApps.Remove(change.Key);
+                if(Audio.IsVolume(change.Value) && audioApp!=null) AudioApps[change.Key]=audioApp;
                 if(change.Value==change.Key) Bindings.Remove(change.Key);
                 else Bindings[change.Key]=change.Value;
             }
             try { Write(FilePath); }
-            catch { Bindings=old; throw; }
+            catch { Bindings=old; AudioApps=oldApps; throw; }
         }
     }
 }

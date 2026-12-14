@@ -26,6 +26,15 @@ namespace KBHub {
         }
         internal const long OwnTag=0x4B424855;
         internal const int ScrollUp=1001, ScrollDown=1002;
+        public Dictionary<int,string> AudioApps=new Dictionary<int,string>();
+        internal Action<string,int> SendAudio=Audio.Queue;
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window,out uint pid);
+        [DllImport("kernel32.dll")] static extern uint GetCurrentProcessId();
+        static bool EditorFocused() {
+            uint pid; GetWindowThreadProcessId(GetForegroundWindow(),out pid);
+            return pid==GetCurrentProcessId();
+        }
         readonly Callback callback;
         IntPtr handle;
         readonly Dictionary<int,int> held=new Dictionary<int,int>();
@@ -130,6 +139,11 @@ namespace KBHub {
             if(key==13 && (flags&1)!=0) key=269;
             bool up=(flags&128)!=0;
             if(up) physical.Remove(key);
+            if(key==27 && Active && EditorFocused() && !held.ContainsKey(key)) {
+                if(!up && Playing) Cancel();
+                tapped.Remove(key);
+                return false;
+            }
             if(key==27 && !up && Playing) { Cancel(); tapped.Add(key); return true; }
             bool handled=Route(key,up);
             if(!handled && !up && Combo.Bit(key)!=0) physical.Add(key);
@@ -149,6 +163,13 @@ namespace KBHub {
                 int mask=Mask&~Combo.Bit(key);
                 bool exact=mask!=0 && Map.TryGetValue(Combo.Slot(key,mask),out target);
                 if(!exact && !Map.TryGetValue(key,out target)) return false;
+                if(Audio.IsVolume(target)) {
+                    string app;
+                    if(AudioApps.TryGetValue(exact?Combo.Slot(key,mask):key,out app))
+                        SendAudio(app,target==Audio.Raise?1:-1);
+                    tapped.Add(key);
+                    return true;
+                }
                 if(target<0 || exact) {
                     if(!(target<0 ? Trigger(target) : Tap(target,0))) { Report("The combination could not run"); return false; }
                     tapped.Add(key);
