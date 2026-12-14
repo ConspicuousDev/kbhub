@@ -31,6 +31,8 @@ KBHub uses the program's executable name across active output devices. Programs 
 
 Windows gives a browser one volume for all its tabs, so App volume cannot single out a Spotify tab. **Integrations → Spotify** controls the account instead: the roller changes the volume of whatever device that account is playing on, including the web player. It needs Spotify Premium.
 
+A KBHub build can ship with its own Spotify app by setting `Spotify.BuiltIn` in `src/Spotify.cs` to that app's Client ID. **Connect** then needs nothing else, but Spotify only serves the few accounts the app's owner has added under User Management. Everyone else turns on **Use my own app** and follows these steps:
+
 1. Open the [Spotify developer dashboard](https://developer.spotify.com/dashboard) and create an app that uses the Web API.
 2. Add the redirect URI `http://127.0.0.1:43917/callback` to it. **Copy redirect URI** puts it on the clipboard.
 3. Paste the app's Client ID into KBHub and click **Connect**. Approve the request in your browser.

@@ -77,6 +77,7 @@ static class Editor {
                 f.spotifyId.Text="0123456789abcdef0123456789abcdef";
                 Require(f.spotifyAction.Enabled);
                 f.spotifyId.Text="";
+                Require(!f.spotifyOwn.Visible);
                 f.Navigate(3);Application.DoEvents();
                 Require(f.updateButton.Visible && !f.macroList.Visible && !f.guardSwitch.Selected);
                 f.guardSwitch.PerformClick();
@@ -100,6 +101,19 @@ static class Editor {
                 }
                 f.Close();
             }
+            // With a built-in Spotify app, Connect needs nothing typed. Using your own app brings the Client ID back.
+            Spotify.BuiltIn="0123456789abcdef0123456789abcdef";
+            try {
+                using(var f=new MainWindow(Model.Generic,dir.FullName)) {
+                    f.Show();f.Navigate(2);Application.DoEvents();
+                    Require(f.spotifyOwn.Visible && !f.spotifyOwn.Selected && f.spotifyAction.Enabled && !f.spotifyId.Visible);
+                    f.spotifyOwn.PerformClick();
+                    Require(f.spotifyOwn.Selected && f.spotifyId.Visible && !f.spotifyAction.Enabled);
+                    f.spotifyId.Text="fedcba9876543210fedcba9876543210";
+                    Require(f.spotifyAction.Enabled);
+                    f.Close();
+                }
+            } finally { Spotify.BuiltIn=""; }
             using(var f=new MacroDialog(null,"F8",name=>name!="Taken")) {
                 f.Show(); Application.DoEvents();
                 var buttons=f.Controls.OfType<Tile>();

@@ -21,6 +21,10 @@ namespace KBHub {
         public const string Label="Spotify";
         public const string Redirect="http://127.0.0.1:43917/callback";
         public const string Dashboard="https://developer.spotify.com/dashboard";
+        // Client ID of the Spotify app that ships with KBHub. Spotify limits such an app to the
+        // few accounts its owner has added, so everyone else connects with an app of their own.
+        // Leave empty to always ask for a Client ID.
+        internal static string BuiltIn="";
         const string Accounts="https://accounts.spotify.com";
         const string Api="https://api.spotify.com/v1";
         const int Port=43917;
@@ -144,6 +148,10 @@ namespace KBHub {
             var token=reply.Status==200?Parse<Token>(reply.Body):null;
             if(token==null || token.Access==null || token.Refresh==null) throw new InvalidOperationException("Spotify did not complete the sign-in.");
             var me=await Task.Run(()=>Send("GET",Api+"/me",token.Access,null));
+            // Spotify lets anyone sign in to an app, then refuses every request from accounts its owner has not added.
+            if(me.Status==403) throw new InvalidOperationException(id==BuiltIn
+                ?"This Spotify account has not been added to KBHub's Spotify app. Turn on Use my own app to connect."
+                :"Spotify refused this account. Add it under User Management in your Spotify app, then try again.");
             var who=me.Status==200?Parse<Me>(me.Body):null;
             lock(gate) {
                 client=id;refresh=token.Refresh;access=token.Access;

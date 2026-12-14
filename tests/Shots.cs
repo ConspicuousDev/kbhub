@@ -94,6 +94,11 @@ static class Shots {
                 }});
                 Modal(f,"confirm",()=>Sheet.Confirm(f,"Delete Work?","The profile and its assignments are removed from this computer. Export it first to keep a copy.","Delete profile",true));
                 f.Navigate(2);Pump(600);Save(f,"integrations");
+                Spotify.BuiltIn="0123456789abcdef0123456789abcdef";
+                f.Navigate(0);f.Navigate(2);Pump(600);Save(f,"integrations-built-in");
+                f.spotifyOwn.PerformClick();Pump(400);Save(f,"integrations-own-app");
+                f.spotifyOwn.PerformClick();
+                Spotify.BuiltIn="";
                 f.Navigate(3);Pump(600);Save(f,"settings");
                 f.Fail("This is how an error is reported.");Pump(500);Save(f,"notice");
                 f.ShowVolume("Spotify","30%");Pump(500);
