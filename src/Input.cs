@@ -26,8 +26,6 @@ namespace KBHub {
         }
         internal const long OwnTag=0x4B424855;
         internal const int ScrollUp=1001, ScrollDown=1002;
-        public int Turns, LastKey;
-        public string LastResult;
         readonly Callback callback;
         IntPtr handle;
         readonly Dictionary<int,int> held=new Dictionary<int,int>();
@@ -39,7 +37,8 @@ namespace KBHub {
         readonly Queue<Step> pending=new Queue<Step>();
         System.Windows.Forms.Timer timer;
         public bool Playing { get { return timer!=null && timer.Enabled; } }
-        public string Failure;
+        public event Action<string> Failed;
+        void Report(string error) { if(Failed!=null) Failed(error); }
         int Mask {
             get { int mask=0; foreach(int key in physical) mask|=Combo.Bit(key); return mask; }
         }
@@ -60,13 +59,13 @@ namespace KBHub {
                     timer.Start();
                     return;
                 }
-                if(!Tap(step.Key,step.Mask)) { Failure="Macro output failed"; Cancel(); return; }
+                if(!Tap(step.Key,step.Mask)) { Report("Macro output failed"); Cancel(); return; }
             }
         }
         bool Trigger(int id) {
             Macro m;
             if(!Macros.TryGetValue(id,out m)) return false;
-            if(pending.Count+m.Steps.Length>400) { Failure="Macro queue full"; return true; }
+            if(pending.Count+m.Steps.Length>400) { Report("Macro queue full"); return true; }
             foreach(var step in m.Steps) pending.Enqueue(step);
             if(!Playing) Play();
             return true;
@@ -134,12 +133,6 @@ namespace KBHub {
             if(key==27 && !up && Playing) { Cancel(); tapped.Add(key); return true; }
             bool handled=Route(key,up);
             if(!handled && !up && Combo.Bit(key)!=0) physical.Add(key);
-            if(wheel && !up) {
-                LastKey=key;
-                Turns++;
-                LastResult=handled ? "Mapped" : (Map.ContainsKey(key) || Map.ContainsKey(Combo.Slot(key,Mask))) ? "Send failed" : "Default";
-                if((flags&16)!=0) LastResult+=" (driver)";
-            }
             return handled;
         }
         // Keep the original destination until release, even when the user edits a held key.
@@ -157,14 +150,14 @@ namespace KBHub {
                 bool exact=mask!=0 && Map.TryGetValue(Combo.Slot(key,mask),out target);
                 if(!exact && !Map.TryGetValue(key,out target)) return false;
                 if(target<0 || exact) {
-                    if(!(target<0 ? Trigger(target) : Tap(target,0))) return false;
+                    if(!(target<0 ? Trigger(target) : Tap(target,0))) { Report("The combination could not run"); return false; }
                     tapped.Add(key);
                     return true;
                 }
             }
             if(up) held.Remove(key);
             if(up && held.ContainsValue(target)) return true;
-            if(!send(target,up)) return false;
+            if(!send(target,up)) { Report("Windows rejected the assignment"); return false; }
             if(!up) held[key]=target;
             return true;
         }

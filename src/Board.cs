@@ -13,7 +13,20 @@ namespace KBHub {
         public Action<Cap> Pick,Assign;
         public bool Choosing;
         public int Layer;
-        Cap hover;
+        Cap hover,pressed;
+        readonly ToolTip tips=new ToolTip {InitialDelay=400,ReshowDelay=80};
+        protected override void Dispose(bool disposing) {
+            if(disposing) tips.Dispose();
+            base.Dispose(disposing);
+        }
+        string Describe(Cap k) {
+            if(k==null) return "";
+            if(k.Code<0) return k.Label+" is controlled by the keyboard";
+            if(Wheel(k)) return "Volume roller";
+            int target;
+            return Profile!=null && (Profile.Bindings.TryGetValue(Combo.Slot(k.Code,Layer),out target) ||
+                Profile.Bindings.TryGetValue(k.Code,out target))?k.Label+" → "+Profile.Target(target):k.Label;
+        }
         public Board() { DoubleBuffered=true; ResizeRedraw=true; }
         float Units { get { return KeysShown.Max(k=>k.Box.Right); } }
         float Unit { get { return Math.Min((Width-12)/(Units+.42f),(Height-18)/7.85f); } }
@@ -27,13 +40,18 @@ namespace KBHub {
             Cap next=At(e.Location);
             if(next==hover) return;
             hover=next;
+            tips.SetToolTip(this,Describe(next));
             Cursor=hover!=null && hover.Code>0 ? Cursors.Hand : Cursors.Default;
             Invalidate();
         }
         protected override void OnMouseLeave(EventArgs e) { hover=null; Invalidate(); }
         protected override void OnMouseDown(MouseEventArgs e) {
+            pressed=At(e.Location);
+        }
+        protected override void OnMouseUp(MouseEventArgs e) {
             var k=At(e.Location);
-            if(k==null || k.Code<1) return;
+            if(k==null || k!=pressed || k.Code<1 || e.Button==MouseButtons.Middle) return;
+            pressed=null;
             if(e.Button==MouseButtons.Right || Choosing) Assign(k);
             else if(e.Button==MouseButtons.Left) Pick(k);
         }
@@ -92,7 +110,9 @@ namespace KBHub {
             Shape(g,-10,-14,width+20,388,11,0x686c74,0x30313a);
             Shape(g,-9,-13,width+18,385,10,0x373a41,0x1e2026);
             Shape(g,-6,45,width+12,323,7,0x121418,0x0c0d11);
-            Label(g,"K",19,18,23,MainWindow.Accent);
+            Shape(g,7,7,6,23,2,0x9de6ff,0x40adfa);
+            Shape(g,16,7,14,9,2,0x9de6ff,0x40adfa);
+            Shape(g,16,20,9,10,2,0x9de6ff,0x40adfa);
             Label(g,"CAPS",492,25,8,C(0x9398a3));
             g.FillEllipse(Brushes.Gray,490,9,4,4);
             foreach(var k in keys) {

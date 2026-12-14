@@ -6,9 +6,9 @@ A small Windows keyboard editor with manual profiles. It opens directly on the k
 
 With .NET Framework 4.8 installed, run `build.cmd` in the repository root. It uses the framework C# compiler and runs the tests. Open `bin\KBHub.exe`. No installer or package restore is needed.
 
-1. Open the profile menu at the top to switch, create, import, export or delete profiles. Remaps start paused. Switching profiles pauses them too.
-2. Click the source key. Right-click the destination on the board, or click **Choose on keyboard** and select a destination. Escape cancels. The sidebar action menu includes media controls, scrolling and **Disable**. **Reset key** restores its normal behavior.
-3. Click **Enable remaps**. Minimize to keep them active. Pause or exit to restore normal input. Use the mouse if you accidentally disable a necessary key.
+1. Open the profile menu at the top to switch, rename, create, import, export or delete profiles. Remaps start paused. Switching profiles pauses them too.
+2. Click the source key. Right-click the destination on the board, or click **Choose on keyboard** and select a destination. Escape cancels. The sidebar action menu includes media controls, scrolling and **Disable**. The curved arrow resets the selection.
+3. Turn on **Remapping**. Minimize to keep them active. Pause or exit to restore normal input. Use the mouse if you accidentally disable a necessary key.
 4. Edits save immediately in `%LOCALAPPDATA%\KBHub\Profiles`. **Export** writes one portable JSON file. **Import** validates it and creates a separate copy. Review imported assignments before enabling them.
 
 ## Combinations
@@ -21,7 +21,7 @@ Matching uses the exact modifier set, with left and right treated alike. Unassig
 
 ## Macros
 
-Open the action menu for a key or a roller direction, then choose **New macro**. Give it a name and add one shortcut or wait per line using the buttons or keyboard. For example, to select and copy text:
+Open the action menu for a key or a roller direction, then choose **New macro**. Give it a name and use **+ Key** or **Wait** to insert a step after the selected one. Choose its modifiers, key or wait duration. The arrows move the selected step and the trash icon deletes it. For example, to select and copy text, create these three steps:
 
 ```text
 Ctrl+A
@@ -33,21 +33,13 @@ Ctrl+C
 
 Steps are key taps, shortcuts and waits in milliseconds. No shell commands or background recording. Use up to 100 steps with at most 10 seconds per wait and 30 seconds total waiting time. The active application receives each step. Press Esc during a wait, pause remapping or switch profiles to discard pending steps. Repeated triggers queue up to 400 pending steps. Keyboard auto-repeat does not repeat a macro. Each roller event can trigger one.
 
-KBHub 0.3 reads 0.2 profiles. Adding a macro or combination upgrades that profile to version 2. Export a backup first if you need to return to 0.2. Review imported shortcuts before enabling them.
+KBHub 0.4 reads 0.2 and 0.3 profiles. Adding a macro or combination upgrades that profile to version 2. Export a backup first if you need to return to 0.2. Review imported shortcuts before enabling them.
 
 ## Roller test
 
-Click the roller at the top right of the preview. Each direction has its own menu. **Skip tracks** assigns Next and Previous together. **Scroll** sends one vertical mouse wheel step per volume key press. **Reset both directions** restores normal volume behavior.
+Click the roller at the top right of the preview. Each direction has its own menu. **Skip tracks** assigns Next and Previous together. **Scroll** sends one vertical mouse wheel step per volume key press. The curved arrow resets both directions for the selected combination.
 
-Choose Skip tracks, enable remaps and turn the roller slowly with a playlist playing. Keep KBHub focused for diagnostics. Check that only the track changes and read the indicator above the keyboard on the right.
-
-| Indicator | Meaning |
-| --- | --- |
-| Up or Down · Mapped | Windows accepted the replacement event or the original action was disabled. This does not confirm the receiving app acted on it. |
-| Default | A volume key arrived without a mapping. |
-| Send failed | Windows rejected the replacement. The original event passes through. |
-| Media report only / Volume command only | A consumer HID report or volume command arrived without a matching key event in the sample. Reports can come from other devices. These signals are diagnostic only. |
-| Turn the roller to test | No recognized signal yet. |
+The action menus support search, mouse scrolling and arrow keys. Enter accepts a result and Escape dismisses the menu. Hover over mapped keys to see their actions.
 
 When using Scroll, move the pointer over a scrollable document. KBHub itself has no scrolling workspace. 
 
@@ -60,7 +52,7 @@ When using Scroll, move the pointer over a scrollable document. KBHub itself has
 
 KBHub checks the [Logitech USB ID](https://support.logi.com/hc/en-us/articles/23628794895383-Specification-PRO-X-TKL-RAPID) at launch. Reopen after connecting a keyboard or choose a layout manually. The layout selector changes the drawing only. **Mappings apply to all keyboards**, including other devices that generate the same media keys. Bindings outside the visible layout remain active. Choose the generic layout to review numpad mappings.
 
-This build uses Windows virtual keys. Non-US punctuation, Num Lock, reserved shortcuts, elevated apps, raw-input games and simultaneous presses of a physical key and its remapped equivalent can behave differently. KBHub ignores its own output and injected non-volume keys. Driver-generated volume keys can be mapped. The hook runs only while enabled. Diagnostics use in-memory counters and never save input history. If input stops being remapped, pause and enable again.
+This build uses Windows virtual keys. Non-US punctuation, Num Lock, reserved shortcuts, elevated apps, raw-input games and simultaneous presses of a physical key and its remapped equivalent can behave differently. KBHub ignores its own output and injected non-volume keys. Driver-generated volume keys can be mapped. The hook runs only while enabled. If input stops being remapped, pause and enable again.
 
 No device writes are implemented. Use the keyboard controls or G HUB for actuation and Rapid Trigger. Live analog travel, RGB control and onboard profile editing remain unverified.
 
@@ -72,3 +64,5 @@ No device writes are implemented. Use the keyboard controls or G HUB for actuati
 - `src/Macros.cs` defines modifier encoding and validates steps. `src/MacroDialog.cs` edits named macros.
 - `src/Profiles.cs` validates versioned JSON and atomically replaces saved profiles.
 - `tests/Tests.cs` exercises layout geometry, profile round trips, invalid assignments and input routing without installing a hook.
+- `src/Controls.cs` provides the shared buttons, vector icons and searchable picker.
+- `build.cmd ui` also runs the editor smoke tests in a temporary profile directory. These tests open windows and require an interactive desktop.

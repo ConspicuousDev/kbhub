@@ -8,23 +8,26 @@ using System.Collections.Generic;
 
 namespace KBHub {
     sealed class MainWindow : Form {
-        public static readonly Color Accent=Color.FromArgb(41,171,255), Green=Color.FromArgb(95,230,185);
-        static readonly Color Surface=Color.FromArgb(26,27,30), Slate=Color.FromArgb(43,44,48),
-            Muted=Color.FromArgb(164,175,193), Deep=Color.FromArgb(7,8,10);
+        public static readonly Color Accent=UI.Blue, Green=Color.FromArgb(95,230,185);
+        static readonly Color Surface=UI.Panel, Slate=UI.Field,
+            Muted=Color.FromArgb(164,175,193), Deep=UI.Bg;
         readonly string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"KBHub","Profiles");
         readonly List<Profile> profiles=new List<Profile>();
         readonly Board board=new Board();
         readonly Remapper engine=new Remapper();
         readonly Panel side=new Panel {BackColor=Surface};
-        readonly System.Windows.Forms.Timer monitor=new System.Windows.Forms.Timer {Interval=120};
-        Label status,selection,summary,detail,second,hint,feedback,legend;
-        Button toggle,devices,profileMenu,up,down,edit,reset,tracks,scroll;
+        bool failurePending;
+        Label selection,detail,second,hint;
+        readonly ToolTip tips=new ToolTip {InitialDelay=400,ReshowDelay=80};
+        Model shown;
+        Tile cancel;
+        Tile toggle,devices,profileMenu,up,down,edit,reset,tracks,scroll;
         Profile Current;
-        readonly Button[] mods=new Button[4];
-        Button layers,library;
+        readonly Tile[] mods=new Tile[4];
+        Tile layers,library;
         int mask;
         int Slot(int source) { return Combo.Slot(source,mask); }
-        string Target(int id) { return id<0 ? "◆  "+Current.Macros[id].Name : NameOf(id); }
+        string Target(int id) { return id<0 ? Current.Macros[id].Name : NameOf(id); }
         void SetMask(int value) {
             mask=value;
             board.Layer=value;
@@ -58,26 +61,22 @@ namespace KBHub {
         }
         void Manage() {
             int source=board.Selected.Code;
-            Popup(library,m=>{
-                Item(m,"New macro for "+NameOf(source)+"…",()=>MacroEdit(0,source));
-                foreach(var entry in Current.Macros) {
-                    int id=entry.Key;
-                    string name=entry.Value.Name;
-                    m.Items.Add(new ToolStripSeparator());
-                    Item(m,"Edit   "+name,()=>MacroEdit(id,source));
-                    Item(m,"Delete   "+name,()=>{
-                        if(MessageBox.Show(this,"Remove "+name+" and all its assignments?","KBHub",MessageBoxButtons.YesNo)==DialogResult.Yes) {
-                            engine.Cancel(); Current.DeleteMacro(id); UpdateState(); SelectCap(board.Selected);
-                        }
-                    });
-                }
-            });
+            var m=new Picker(library,Current.Macros.Count>4);
+            m.Add("New for "+NameOf(source),()=>MacroEdit(0,source),"add");
+            foreach(var entry in Current.Macros) {
+                int id=entry.Key;
+                string name=entry.Value.Name;
+                m.Add("Edit "+name,()=>MacroEdit(id,source),"edit");
+                m.Add("Delete "+name,()=>{
+                    if(MessageBox.Show(this,"Remove "+name+" and all its assignments?","KBHub",MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes) {
+                        engine.Cancel(); Current.DeleteMacro(id); UpdateState(); SelectCap(board.Selected);
+                    }
+                },"delete");
+            }
+            m.Open();
         }
         Model detected;
-        int raw,commands,lastRaw,lastTurns,lastCommands;
-        int lastKeyTick;
-        bool listening;
-        ContextMenuStrip menu;
 
         [STAThread]
         static void Main() {
@@ -101,15 +100,13 @@ namespace KBHub {
             host.Controls.Add(l);
             return l;
         }
-        Button Btn(Control host,string title,int x,int y,int w,Action click) {
-            var b=new Button {Text=title,Font=Face(14,true),FlatStyle=FlatStyle.Flat,BackColor=Slate,
-                ForeColor=ForeColor,Cursor=Cursors.Hand,Bounds=new Rectangle(x,y,w,39),AutoEllipsis=true,UseMnemonic=false};
-            b.FlatAppearance.BorderSize=0;
-            b.FlatAppearance.MouseOverBackColor=Color.FromArgb(67,84,106);
+        Tile Btn(Control host,string title,int x,int y,int w,Action click,string icon=null,bool drop=false) {
+            var b=new Tile {Text=title,IconName=icon,Drop=drop,Bounds=new Rectangle(x,y,w,42)};
             b.Click+=(s,e)=>Guard(click);
             host.Controls.Add(b);
             return b;
         }
+        void Tip(Control c,string text) { tips.SetToolTip(c,text); c.AccessibleName=text; }
         void RoundPanel() {
             int w=side.Width,h=side.Height;
             if(w<24 || h<24) return;
@@ -127,61 +124,35 @@ namespace KBHub {
         void Guard(Action run) {
             try { run(); } catch(Exception ex) { MessageBox.Show(this,ex.Message,"KBHub"); }
         }
-        sealed class DarkMenu : ToolStripProfessionalRenderer {
-            public DarkMenu() { RoundedEdges=false; }
-            protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e) {
-                e.Graphics.Clear(Slate);
-            }
-            protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e) {
-                if(e.Item.Selected) using(var b=new SolidBrush(Color.FromArgb(56,86,111)))
-                    e.Graphics.FillRectangle(b,new Rectangle(Point.Empty,e.Item.Size));
-            }
-            protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) {
-                e.TextColor=Color.WhiteSmoke;
-                base.OnRenderItemText(e);
-            }
-        }
-        void Popup(Button anchor,Action<ContextMenuStrip> fill) {
-            if(menu!=null) menu.Dispose();
-            menu=new ContextMenuStrip {BackColor=Slate,ForeColor=ForeColor,ShowImageMargin=false,
-                Font=Font,Renderer=new DarkMenu()};
-            fill(menu);
-            menu.Show(anchor,0,anchor.Height);
-        }
-        void Item(ContextMenuStrip m,string label,Action run) {
-            var item=m.Items.Add(label.Replace("&","&&"));
-            item.ForeColor=Color.WhiteSmoke;
-            item.BackColor=Slate;
-            item.Padding=new Padding(8,6,12,6);
-            item.Click+=(s,e)=>Guard(run);
-        }
         void Profiles() {
-            Popup(profileMenu,m=>{
-                foreach(var p in profiles) Item(m,(p==Current ? "•  " : "    ")+p.Name,()=>Use(p));
-                m.Items.Add(new ToolStripSeparator());
-                Item(m,"New profile",NewProfile);
-                Item(m,"Import…",Import);
-                Item(m,"Export…",Export);
-                Item(m,"Delete current profile",DeleteProfile);
-            });
+            var m=new Picker(profileMenu,profiles.Count>5);
+            foreach(var p in profiles) m.Add(p.Name,()=>{if(p!=Current)Use(p);},"profile",p==Current);
+            m.Add("New profile",NewProfile,"add");
+            m.Add("Rename profile",()=>ProfileName(true),"edit");
+            m.Add("Import profile",Import,"import");
+            m.Add("Export profile",Export,"export");
+            if(profiles.Count>1) m.Add("Delete profile",DeleteProfile,"delete");
+            m.Open();
         }
-        void Actions(Button anchor,int source) {
+        void Actions(Tile anchor,int source) {
             SelectCap(board.KeysShown.First(k=>k.Code==source));
-            Popup(anchor,m=>{
-                Item(m,"Choose on keyboard…",Choose);
-                Item(m,mask==0 ? "Restore default" : "Use base action",()=>Reset(source));
-                Item(m,"New macro…",()=>MacroEdit(0,source));
-                foreach(var pair in Current.Macros) {
-                    int id=pair.Key;
-                    Item(m,"◆  "+pair.Value.Name,()=>Bind(id));
-                }
-                Item(m,"Disable",()=>Bind(0));
-                m.Items.Add(new ToolStripSeparator());
-                foreach(int id in new[]{175,174,173,179,176,177,Remapper.ScrollUp,Remapper.ScrollDown,33,34}) {
-                    int code=id;
-                    Item(m,NameOf(id),()=>Bind(code));
-                }
-            });
+            var m=new Picker(anchor);
+            int target;
+            bool assigned=Current.Bindings.TryGetValue(Slot(source),out target);
+            m.Add(mask==0 ? "Restore default" : "Use base action",()=>Reset(source),"reset",!assigned);
+            m.Add("Choose on keyboard",Choose,"keyboard");
+            m.Add("New macro",()=>MacroEdit(0,source),"add");
+            foreach(var pair in Current.Macros) {
+                int id=pair.Key;
+                m.Add(pair.Value.Name,()=>Bind(id),"macro",assigned&&target==id);
+            }
+            m.Add("Disable",()=>Bind(0),"off",assigned&&target==0);
+            var top=new[]{175,174,173,179,176,177,Remapper.ScrollUp,Remapper.ScrollDown,33,34};
+            foreach(int id in top.Concat(Layouts.Keys.Keys.Except(top).OrderBy(NameOf))) {
+                int code=id;
+                m.Add(NameOf(id),()=>Bind(code),UI.Icon(code),assigned&&code==target);
+            }
+            m.Open();
         }
         static string NameOf(int id) {
             switch(id) {
@@ -195,7 +166,8 @@ namespace KBHub {
                 default:return Layouts.Name(id);
             }
         }
-        public MainWindow(Model device) {
+        public MainWindow(Model device,string profileDir=null) {
+            if(profileDir!=null) folder=profileDir;
             detected=device;
             Text="KBHub";
             BackColor=Deep; ForeColor=Color.FromArgb(239,243,250);
@@ -211,72 +183,72 @@ namespace KBHub {
             Controls.Add(side);
             side.SetBounds(22,86,306,ClientSize.Height-108);
             side.Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left;
-            devices=Btn(this,"",22,20,400,()=>Popup(devices,m=>{
-                Item(m,Logitech.Rapid.Name,()=>ShowModel(Logitech.Rapid));
-                Item(m,Model.Generic.Name,()=>ShowModel(Model.Generic));
-            }));
-            devices.Height=48;
-            devices.BackColor=Deep; devices.TextAlign=ContentAlignment.MiddleLeft; devices.Font=Face(26,true);
-            profileMenu=Btn(this,"",ClientSize.Width-478,24,276,Profiles);
+            devices=Btn(this,"",18,18,360,()=>{
+                var m=new Picker(devices,false);
+                m.Add(Logitech.Rapid.Name,()=>ShowModel(Logitech.Rapid),"keyboard",shown==Logitech.Rapid);
+                m.Add(Model.Generic.Name,()=>ShowModel(Model.Generic),"keyboard",shown==Model.Generic);
+                m.Open();
+            },"keyboard",true);
+            devices.Height=48; devices.BackColor=Deep; devices.Font=Face(22,true);
+            profileMenu=Btn(this,"",ClientSize.Width-466,21,256,Profiles,"profile",true);
             profileMenu.Anchor=AnchorStyles.Top|AnchorStyles.Right;
-            profileMenu.BackColor=Surface;
-            toggle=Btn(this,"",ClientSize.Width-186,24,164,()=> {
+            profileMenu.BackColor=Surface;profileMenu.Outline=UI.Edge;
+            toggle=Btn(this,"Remapping",ClientSize.Width-196,21,174,()=> {
                 if(engine.Active) engine.Dispose(); else engine.Start();
-                lastTurns=engine.Turns;
-                feedback.Text=engine.Active ? "Turn the roller to test" : "";
                 UpdateState();
             });
-            toggle.Anchor=AnchorStyles.Top|AnchorStyles.Right;
+            toggle.Anchor=profileMenu.Anchor;
+            toggle.Switch=true;
+            toggle.BackColor=Surface;
+            Tip(toggle,"Toggle remapping for all keyboards");
             side.Resize+=(s,e)=>RoundPanel();
             RoundPanel();
-            Title(side,"Assignments",20,16,175,21,ForeColor,true);
-            library=Btn(side,"Macros",202,13,87,Manage);
-            library.BackColor=Surface; library.ForeColor=Accent;
-            Title(side,"Modifiers",20,66,116,14,Muted,true);
-            layers=Btn(side,"",135,62,154,()=>{
-                Popup(layers,m=>{
-                    Item(m,"Base",()=>SetMask(0));
-                    foreach(int group in Current.Bindings.Keys.Select(k=>k>>9).Distinct().Where(k=>k!=0).OrderBy(i=>i)) {
-                        int value=group;
-                        Item(m,Combo.Name(value),()=>SetMask(value));
-                    }
-                });
-            });
-            layers.BackColor=Surface; layers.ForeColor=Accent;
+            selection=Title(side,"",20,19,212,21,ForeColor,true);
+            reset=Btn(side,"",245,14,42,()=> {
+                if(Board.Wheel(board.Selected)) Pair(Slot(175),Slot(174)); else Reset(board.Selected.Code);
+            },"reset");
+            reset.BackColor=Surface;
+            Title(side,"Modifiers",20,72,100,14,Muted,true);
+            layers=Btn(side,"",128,67,158,()=>{
+                var m=new Picker(layers,false);
+                foreach(int group in Current.Bindings.Keys.Select(k=>k>>9).Concat(new[]{0,mask}).Distinct().OrderBy(i=>i)) {
+                    int value=group;
+                    if((value&Combo.Bit(board.Selected.Code))==0)
+                        m.Add(Combo.Name(value),()=>SetMask(value),"layers",value==mask);
+                }
+                m.Open();
+            },null,true);
+            layers.BackColor=Surface;layers.ForeColor=Accent;
             for(int i=0;i<4;i++) {
                 int index=i;
-                mods[i]=Btn(side,Combo.Labels[i],22+66*i,104,64,()=>SetMask(mask^(1<<index)));
+                mods[i]=Btn(side,Combo.Labels[i],21+67*i,111,63,()=>SetMask(mask^(1<<index)));
+                Tip(mods[i],"Toggle "+Combo.Labels[i]+" in the editing combination");
             }
-            var line=Title(side,"",22,168,262,12,Muted);
-            line.BackColor=Slate; line.Height=1;
-            selection=Title(side,"",20,181,270,19,ForeColor,true);
-            detail=Title(side,"",20,220,264,13,Muted);
-            up=Btn(side,"",22,251,262,()=>Actions(up,Board.Wheel(board.Selected)?175:board.Selected.Code));
-            second=Title(side,"Turn down",20,296,264,13,Muted);
-            down=Btn(side,"",22,327,262,()=>Actions(down,174));
-            edit=Btn(side,"Choose on keyboard",22,308,262,Choose);
-            tracks=Btn(side,"Skip tracks",22,385,128,()=>Pair(176,177));
-            scroll=Btn(side,"Scroll",156,385,128,()=>Pair(Remapper.ScrollUp,Remapper.ScrollDown));
-            reset=Btn(side,"",22,434,262,()=> {
-                if(Board.Wheel(board.Selected)) Pair(Slot(175),Slot(174)); else Reset(board.Selected.Code);
-            });
-            reset.BackColor=Surface; reset.ForeColor=Accent;
-            summary=Title(side,"",20,side.Height-44,270,13,Muted);
-            summary.Anchor=AnchorStyles.Bottom|AnchorStyles.Left;
-            status=Title(this,"",365,89,304,14,Muted);
-            feedback=Title(this,"",ClientSize.Width-285,89,260,13,Green);
-            feedback.TextAlign=ContentAlignment.MiddleRight;
-            feedback.Anchor=toggle.Anchor;
+            var line=Title(side,"",22,174,262,12,Muted);
+            line.BackColor=UI.Edge; line.Height=1;
+            detail=Title(side,"",20,187,264,14,Muted);
+            up=Btn(side,"",20,221,266,()=>Actions(up,Board.Wheel(board.Selected)?175:board.Selected.Code),null,true);
+            second=Title(side,"Turn down",20,275,264,14,Muted);
+            down=Btn(side,"",20,308,266,()=>Actions(down,174),null,true);
+            up.Height=down.Height=46;
+            up.Outline=down.Outline=UI.Edge;
+            edit=Btn(side,"Choose on keyboard",20,285,266,Choose,"keyboard");
+            tracks=Btn(side,"Skip tracks",20,380,143,()=>Pair(176,177),"next");
+            scroll=Btn(side,"Scroll",168,380,118,()=>Pair(Remapper.ScrollUp,Remapper.ScrollDown),"scroll");
+            tracks.BackColor=scroll.BackColor=edit.BackColor=Surface;
+            tracks.Outline=scroll.Outline=edit.Outline=UI.Edge;
+            library=Btn(side,"Macros",20,side.Height-65,266,Manage,"macro",true);
+            library.Anchor=AnchorStyles.Left|AnchorStyles.Bottom;
             board.BackColor=Deep;
             board.Pick=SelectCap;
             board.Assign=k=>Guard(()=>Bind(k.Code));
             Controls.Add(board);
-            board.SetBounds(361,136,ClientSize.Width-397,ClientSize.Height-253);
+            board.SetBounds(361,118,ClientSize.Width-397,ClientSize.Height-217);
             board.Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Bottom;
-            hint=Title(this,"",364,ClientSize.Height-92,ClientSize.Width-400,14,Muted);
+            hint=Title(this,"",364,ClientSize.Height-86,ClientSize.Width-532,14,Accent,true);
             hint.Anchor=AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
-            legend=Title(this,"",364,ClientSize.Height-59,ClientSize.Width-400,14,ForeColor,true);
-            legend.Anchor=hint.Anchor;
+            cancel=Btn(this,"Cancel",ClientSize.Width-145,ClientSize.Height-90,118,()=>SelectCap(board.Selected),"close");
+            cancel.Anchor=AnchorStyles.Bottom|AnchorStyles.Right;
             ShowModel(device);
             Directory.CreateDirectory(folder);
             int invalid=0;
@@ -286,36 +258,23 @@ namespace KBHub {
             }
             if(profiles.Count==0) Add(new Profile()); else Use(profiles[0]);
             if(invalid>0) Shown+=(s,e)=>MessageBox.Show(invalid+" unreadable profile(s) skipped in "+folder);
-            Shown+=(s,e)=>{
-                if(Environment.OSVersion.Platform==PlatformID.Win32NT) listening=Consumer.Listen(Handle);
+            engine.Failed+=error=>{
+                if(failurePending || !IsHandleCreated || Disposing) return;
+                failurePending=true;
+                BeginInvoke((Action)(()=>{
+                    failurePending=false;
+                    engine.Dispose(); UpdateState();
+                    MessageBox.Show(this,error+". Remapping paused.","KBHub");
+                }));
             };
-            monitor.Tick+=(s,e)=>ReadFeedback();
-            FormClosed+=(s,e)=>{monitor.Dispose(); engine.Dispose(); if(menu!=null) menu.Dispose();};
-        }
-        protected override void WndProc(ref Message m) {
-            if(m.Msg==0x00ff && listening && Consumer.IsHid(m.LParam)) raw++;
-            if(m.Msg==0x0319) {
-                long command=(m.LParam.ToInt64()>>16)&0xfff;
-                if(command==9 || command==10) commands++;
-            }
-            base.WndProc(ref m);
-        }
-        void ReadFeedback() {
-            if(engine.Failure!=null) { feedback.Text=engine.Failure; engine.Failure=null; }
-            else if(engine.Turns!=lastTurns) {
-                lastKeyTick=Environment.TickCount;
-                feedback.Text=(engine.LastKey==175 ? "Up" : "Down")+"  ·  "+engine.LastResult+"  ·  "+engine.Turns;
-            } else if(unchecked((uint)(Environment.TickCount-lastKeyTick))>400) {
-                if(commands!=lastCommands) feedback.Text="Volume command only";
-                else if(raw!=lastRaw) feedback.Text="Media report only";
-            }
-            lastRaw=raw; lastTurns=engine.Turns; lastCommands=commands;
+            FormClosed+=(s,e)=>{engine.Dispose();tips.Dispose();};
         }
         void ShowModel(Model m) {
-
-            devices.Text=(m.Rapid ? "PRO X TKL RAPID" : "Generic full size")+"    ▾";
-            status.Text=m!=detected ? "Manual preview   /   ANSI" :
-                m.Rapid ? "Logitech   /   Detected   /   ANSI" : "Unsupported or unidentified device   /   Standard keys";
+            shown=m;
+            devices.Text=m.Rapid ? "PRO X TKL RAPID" : "Generic full size";
+            if(m!=detected) devices.Text+="  (Preview)";
+            else if(!m.Rapid) devices.Text="Generic · Unsupported";
+            Tip(devices,m!=detected?"Manual layout preview":m.Rapid?"Logitech PRO X TKL RAPID":"Unsupported device. Standard keys only.");
             board.KeysShown=Layouts.Build(m);
             SelectCap(board.KeysShown.First(k=>k.Code==175));
         }
@@ -323,23 +282,28 @@ namespace KBHub {
             engine.Dispose();
             Current=p; board.Profile=p;
             mask=board.Layer=0;
-            profileMenu.Text="Profile    /    "+p.Name+"    ▾";
-            feedback.Text="";
+            profileMenu.Text=p.Name; Tip(profileMenu,"Profile · "+p.Name);
             UpdateState();
             SelectCap(board.Selected);
         }
         void Choose() {
             if(board.Choosing) { SelectCap(board.Selected); return; }
             board.Choosing=true;
+            hint.Visible=cancel.Visible=true;
             hint.ForeColor=Accent;
             hint.Text="Click the destination for "+NameOf(board.Selected.Code)+". Press Esc to cancel.";
             edit.Text="Cancel";
         }
-        string Destination(int source) {
-            int target;
-            if(Current.Bindings.TryGetValue(Slot(source),out target)) return Target(target)+"    ▾";
-            if(!Current.Bindings.TryGetValue(source,out target)) target=source;
-            return (mask==0 ? "" : "Base   /   ")+Target(target)+"    ▾";
+        void Destination(Tile button,int source) {
+            int id;
+            bool assigned=Current.Bindings.TryGetValue(Slot(source),out id);
+            bool inherited=!assigned && mask!=0;
+            if(!assigned && !Current.Bindings.TryGetValue(source,out id)) id=source;
+            button.IconName=UI.Icon(id);
+            button.Text=Target(id);
+            button.ForeColor=inherited?Muted:UI.Text;
+            Tip(button,NameOf(source)+" · "+(inherited?"Inherited from Base · ":"")+button.Text);
+            button.Invalidate();
         }
         void SelectCap(Cap k) {
             board.Selected=k;
@@ -351,36 +315,34 @@ namespace KBHub {
             board.Layer=mask;
             for(int i=0;i<4;i++) {
                 mods[i].Enabled=(Combo.Bit(k.Code)&(1<<i))==0;
-                mods[i].BackColor=(mask&(1<<i))!=0 ? Color.FromArgb(0,118,205) : Slate;
+                mods[i].Selected=(mask&(1<<i))!=0;
+                mods[i].ForeColor=mods[i].Selected?Accent:UI.Text;
+                mods[i].Outline=mods[i].Selected?Accent:Color.Empty;
+                mods[i].Invalidate();
             }
-            layers.Text=(mask==0 ? "Base" : "Combinations")+"   ▾";
+            layers.Text=mask==0 ? "Base" : "Combinations";
             selection.Text=wheel ? "Volume roller" : NameOf(k.Code);
+            int source=wheel ? 175:k.Code;
             detail.Text=wheel ? "Turn up" : "Assigned action";
-            up.Text=Destination(wheel ? 175 : k.Code);
-            down.Text=Destination(174);
+            if(mask!=0 && !Current.Bindings.ContainsKey(Slot(source))) detail.Text+="   ·   Base";
+            second.Text=mask!=0 && !Current.Bindings.ContainsKey(Slot(174))?"Turn down   ·   Base":"Turn down";
+            Destination(up,source); Destination(down,174);
             second.Visible=down.Visible=tracks.Visible=scroll.Visible=wheel;
             edit.Visible=!wheel;
             edit.Text="Choose on keyboard";
-            reset.Text=mask!=0 ? "Remove override" : wheel ? "Reset both directions" : "Reset key";
-            reset.Top=wheel ? 434 : 365;
-            hint.ForeColor=board.Choosing ? Accent : Muted;
-            hint.Text=mask==0 ? "Select modifiers to add a combination. Right-click a destination to assign it." :
-                "Editing "+Combo.Name(mask)+". Other combinations keep their own assignments.";
-            var sources=wheel ? new[]{175,174} : new[]{k.Code};
-            legend.Text=String.Join("     ",Current.Bindings.Where(p=>sources.Contains(p.Key&511))
-                .OrderBy(p=>p.Key).Select(p=>Combo.Name(p.Key>>9)+(wheel ? ((p.Key&511)==175 ? " ↑" : " ↓") : "")+" → "+Target(p.Value)));
-            if(legend.Text=="") legend.Text="Default assignments";
-            feedback.Visible=wheel;
+            Tip(reset,mask!=0 ? "Remove override" : wheel ? "Reset both directions" : "Reset key");
+            reset.Enabled=Current.Bindings.ContainsKey(Slot(source)) || (wheel && Current.Bindings.ContainsKey(Slot(174)));
+            hint.Visible=cancel.Visible=false;
+            int rise=0,fall=0;
+            bool pair=wheel && Current.Bindings.TryGetValue(Slot(175),out rise) && Current.Bindings.TryGetValue(Slot(174),out fall);
+            tracks.Selected=pair && rise==176 && fall==177;
+            scroll.Selected=pair && rise==Remapper.ScrollUp && fall==Remapper.ScrollDown;
+            tracks.Invalidate();scroll.Invalidate();
         }
         void UpdateState() {
             engine.Map=Current.Bindings; engine.Macros=Current.Macros;
-            toggle.Text=engine.Active ? "Pause remaps" : "Enable remaps";
-            toggle.BackColor=engine.Active ? Slate : Color.FromArgb(0,121,210);
-            toggle.ForeColor=Color.White;
-            toggle.FlatAppearance.MouseOverBackColor=engine.Active ? Color.DimGray : Color.SteelBlue;
-            summary.Text=Current.Bindings.Count+" mapped   ·   Saved   ·   "+(engine.Active?"All keyboards":"Paused");
-            summary.ForeColor=engine.Active ? Green : Muted;
-            monitor.Enabled=engine.Active;
+            toggle.Selected=engine.Active;
+            toggle.Invalidate();
         }
         void Reset(int key) {
             Current.Assign(Slot(key),Slot(key));
@@ -411,13 +373,31 @@ namespace KBHub {
             File.Delete(p.FilePath);
             profiles.Remove(p); Use(profiles[0]);
         }
-        void NewProfile() {
-            using(var f=new Form {Text="New profile",ClientSize=new Size(350,92),StartPosition=FormStartPosition.CenterParent,
-                FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,Font=Font,BackColor=BackColor}) {
-                var name=new TextBox {Left=14,Top=14,Width=320,MaxLength=48};
-                var ok=new Button {Text="Create",Top=49,Left=232,Width=102,Height=32,DialogResult=DialogResult.OK,BackColor=Accent,FlatStyle=FlatStyle.Flat};
-                f.Controls.Add(name); f.Controls.Add(ok); f.AcceptButton=ok;
-                if(f.ShowDialog(this)==DialogResult.OK) Add(new Profile {Name=name.Text.Trim()});
+        void NewProfile() { ProfileName(false); }
+        void ProfileName(bool rename) {
+            using(var f=new Form {Text=rename?"Rename profile":"New profile",ClientSize=new Size(380,146),
+                StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,
+                MaximizeBox=false,MinimizeBox=false,Font=Font,BackColor=Surface}) {
+                var name=new TextBox {Left=22,Top=25,Width=336,MaxLength=48,BackColor=Slate,ForeColor=ForeColor,
+                    Text=rename?Current.Name:"",BorderStyle=BorderStyle.FixedSingle,AccessibleName="Profile name"};
+                f.Controls.Add(name);
+                var ok=Btn(f,rename?"Rename":"Create",224,80,138,delegate{});
+                ok.DialogResult=DialogResult.OK;ok.BackColor=UI.On;
+                var back=Btn(f,"Cancel",18,80,110,delegate{});
+                back.DialogResult=DialogResult.Cancel;
+                f.AcceptButton=ok;f.CancelButton=back;
+                Action valid=()=>ok.Enabled=!String.IsNullOrWhiteSpace(name.Text) &&
+                    !profiles.Any(p=>p.Name.Equals(name.Text.Trim(),StringComparison.OrdinalIgnoreCase));
+                name.TextChanged+=(s,e)=>valid();valid();
+                if(f.ShowDialog(this)!=DialogResult.OK) return;
+                if(!rename) Add(new Profile {Name=name.Text.Trim()});
+                else {
+                    string old=Current.Name;
+                    Current.Name=name.Text.Trim();
+                    try { Current.Write(Current.FilePath); }
+                    catch { Current.Name=old; throw; }
+                    profileMenu.Text=Current.Name;Tip(profileMenu,"Profile · "+Current.Name);
+                }
             }
         }
         void Import() {

@@ -8,3 +8,7 @@ set "FLAGS=/nologo /codepage:65001 /platform:x64 /optimize+ /r:System.Runtime.Se
 "%CSC%" %FLAGS% /target:exe /main:Tests /out:bin\Tests.exe src\*.cs tests\Tests.cs || exit /b 1
 bin\Tests.exe || exit /b 1
 echo Ready: bin\KBHub.exe
+if /i "%~1"=="ui" (
+  "%CSC%" %FLAGS% /target:exe /main:Editor /out:bin\EditorTests.exe src\*.cs tests\Editor.cs || exit /b 1
+  bin\EditorTests.exe || exit /b 1
+)

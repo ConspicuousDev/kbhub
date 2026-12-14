@@ -34,12 +34,13 @@ static class Tests {
             Assert(!r.Process(65,16,0));
             Assert(r.Process(175,16,0) && r.Process(175,144,0));
             Assert(r.Process(174,1,0) && r.Process(174,129,0));
-            Assert(r.Turns==2 && r.LastKey==174 && r.LastResult=="Mapped");
+            Assert(!r.Process(174,16,Remapper.OwnTag));
             Assert(events=="176+176-1002+1002-");
         }
         using(var r=new Remapper((key,up)=>false)) {
             r.Map[175]=176;
-            Assert(!r.Process(175,0,0) && r.LastResult=="Send failed");
+            bool failed=false; r.Failed+=error=>failed=true;
+            Assert(!r.Process(175,0,0) && failed);
         }
         events="";
         using(var r=new Remapper((key,up)=>{events+=key+(up?"-":"+"); return true;})) {
