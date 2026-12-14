@@ -193,6 +193,10 @@ namespace KBHub {
                     case "record":g.FillEllipse(b,4.5f,4.5f,11,11);break;
                     case "stop":Round(g,5,5,10,10,2.5f,color,Color.Empty);break;
                     case "once":l(4,10,14,10);l(10.5f,6.5f,14,10);l(10.5f,13.5f,14,10);l(17,6,17,14);break;
+                    case "plug":l(7,3,7,7);l(13,3,13,7);g.DrawLines(p,new[]{new PointF(4.5f,7),new PointF(15.5f,7),new PointF(15.5f,10),new PointF(12.5f,13.5f),new PointF(7.5f,13.5f),new PointF(4.5f,10),new PointF(4.5f,7)});l(10,13.5f,10,17.5f);break;
+                    case "note":g.FillEllipse(b,3.5f,12,5.5f,4.5f);g.FillEllipse(b,11.5f,10,5.5f,4.5f);
+                        g.DrawLines(p,new[]{new PointF(8.3f,14),new PointF(8.3f,5),new PointF(16.3f,3),new PointF(16.3f,12)});break;
+                    case "copy":Round(g,7,7,10,10,2,Color.Empty,color);g.DrawLines(p,new[]{new PointF(4,12.5f),new PointF(4,4),new PointF(12.5f,4)});break;
                     case "mark":Round(g,2.5f,2.5f,4.5f,15,1.2f,color,Color.Empty);Round(g,9,2.5f,8.5f,6,1.2f,color,Color.Empty);
                         Round(g,9,10.5f,6,7,1.2f,color,Color.Empty);break;
                 }

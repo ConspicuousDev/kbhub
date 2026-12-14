@@ -1,6 +1,6 @@
 # KBHub
 
-A small Windows keyboard editor with manual profiles. It opens directly on the key map, with **Keys**, **Macros** and **Settings** in the left rail (Ctrl+1, Ctrl+2, Ctrl+comma). No game detection, sign-in or background service. It contacts GitHub only when you check for updates.
+A small Windows keyboard editor with manual profiles. It opens directly on the key map, with **Keys**, **Macros**, **Integrations** and **Settings** in the left rail (Ctrl+1, Ctrl+2, Ctrl+3, Ctrl+comma). No game detection, sign-in or background service. It contacts GitHub only when you check for updates, and Spotify only if you connect an account.
 
 ## Run on Windows x64
 
@@ -26,6 +26,17 @@ To keep master volume available, select **Ctrl** and choose **App volume → Sys
 Each change shows a small overlay near the bottom of the screen with the app and its new level. It never takes focus and ignores the mouse. Turn it off under **Settings → Audio → Volume overlay**.
 
 KBHub uses the program's executable name across active output devices. Programs sharing a name, including multiple tabs in the same browser, cannot be separated. KBHub does not classify sound as music, chat or gameplay. Sessions without a single identifiable owner are skipped. When a target has no accessible audio session its binding does nothing. The app never substitutes system volume for a missing player. Pausing or quitting KBHub restores native roller behavior.
+
+### Spotify in a browser tab
+
+Windows gives a browser one volume for all its tabs, so App volume cannot single out a Spotify tab. **Integrations → Spotify** controls the account instead: the roller changes the volume of whatever device that account is playing on, including the web player. It needs Spotify Premium.
+
+1. Open the [Spotify developer dashboard](https://developer.spotify.com/dashboard) and create an app that uses the Web API.
+2. Add the redirect URI `http://127.0.0.1:43917/callback` to it. **Copy redirect URI** puts it on the clipboard.
+3. Paste the app's Client ID into KBHub and click **Connect**. Approve the request in your browser.
+4. Select the roller, open **App volume** and choose **Spotify account**. A single key can use **Audio & media → App volume up** or **down** the same way.
+
+Turns are merged before they are sent. KBHub waits until the roller has rested for about a fifth of a second, or sends every 0.6 seconds during a long spin, and backs off when Spotify asks it to. The overlay follows the roller immediately. The sign-in is stored encrypted for your Windows user in `%LOCALAPPDATA%\KBHub\spotify.dat`. **Disconnect** removes it. Profiles store only the choice of Spotify, never the sign-in.
 
 Audio targets save with the profile in version 3. Export a backup before adding a target if you need compatibility with older builds.
 
@@ -93,7 +104,7 @@ The Windows release workflow supports a manual build without publication. For a 
 ## Development
 
 - `src/Layout.cs` defines models and key geometry in keyboard units. Add model definitions and a detection match in `Devices.Detect` when introducing hardware. Keep the generic fallback available.
-- `src/Audio.cs` uses Windows Core Audio session volume on a worker thread.
+- `src/Audio.cs` uses Windows Core Audio session volume on a worker thread. `src/Spotify.cs` signs in with PKCE on a loopback address and batches volume requests to the Spotify Web API. `src/Integrations.cs` is its page.
 - `src/Input.cs` handles discovery and remapping. The native INPUT structure assumes x64.
 - `src/Board.cs` draws the keyboard and handles key selection. `src/Main.cs` owns the window shell and the key editor. `src/Pages.cs` holds the navigation rail, page transitions, and the Macros and Settings pages.
 - `src/Theme.cs` has the palette, DPI scale, vector icons and the shared animation clock. Controls lay out and paint in 96 DPI units and scale by `UI.S`. `src/Window.cs` provides the frameless main window and the in-app dialogs.

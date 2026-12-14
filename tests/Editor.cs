@@ -73,6 +73,11 @@ static class Editor {
                 f.Navigate(1);Application.DoEvents();
                 Require(f.macroList.Visible && f.newMacro.Visible && !board.Visible && f.macroList.Count==0);
                 f.Navigate(2);Application.DoEvents();
+                Require(f.spotifyAction.Visible && f.spotifyAction.Text=="Connect" && !f.spotifyAction.Enabled && f.spotifyId.Visible && !f.macroList.Visible);
+                f.spotifyId.Text="0123456789abcdef0123456789abcdef";
+                Require(f.spotifyAction.Enabled);
+                f.spotifyId.Text="";
+                f.Navigate(3);Application.DoEvents();
                 Require(f.updateButton.Visible && !f.macroList.Visible && !f.guardSwitch.Selected);
                 f.guardSwitch.PerformClick();
                 Require(f.guardSwitch.Selected);

@@ -3,7 +3,7 @@ RequestExecutionLevel user
 !include "MUI2.nsh"
 !include "x64.nsh"
 !ifndef VERSION
-!define VERSION "0.7.0"
+!define VERSION "0.8.0"
 !endif
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\KBHub"
 Name "KBHub"

@@ -44,6 +44,7 @@ namespace KBHub {
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 try {
+                    Spotify.Load();
                     var editor=new MainWindow(Devices.Detect());
                     editor.AttachTray(hidden);
                     Application.Run(editor);
@@ -157,6 +158,7 @@ namespace KBHub {
             }
             m.Open();
         }
+        static string AppName(string app) { return app==Spotify.Target?Spotify.Label:app; }
         internal Func<string[]> ListAudio=Audio.Applications;
         void AudioPicker(Tile anchor,int source=0,int action=0) {
             var m=new Picker(anchor,true,7);
@@ -174,9 +176,12 @@ namespace KBHub {
             },"folder");
             string selected;
             Current.AudioApps.TryGetValue(Slot(source==0?175:source),out selected);
-            if(source==0 && selected!=null) m.Add("Test one step down on "+selected,()=>Audio.Queue(selected,-1),"play");
+            // Spotify by account reaches players without their own audio session, such as a browser tab.
+            if(Spotify.Connected) m.Add("Spotify account",()=>apply(Spotify.Target),"note",selected==Spotify.Target);
+            else m.Add("Spotify account  ·  Set up",()=>Navigate(2),"note");
+            if(source==0 && selected!=null) m.Add("Test one step down on "+AppName(selected),()=>Audio.Queue(selected,-1),"play");
             m.Rule();
-            var saved=Current.AudioApps.Values.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            var saved=Current.AudioApps.Values.Where(a=>a!=Spotify.Target).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             foreach(string app in saved) m.Add(app,()=>apply(app),"vol",Audio.Matches(app,selected));
             m.Open();
             LoadApps(m,saved,apply);
@@ -209,7 +214,8 @@ namespace KBHub {
             }
             if(key==(Keys.Control|Keys.D1)) { Navigate(0);return true; }
             if(key==(Keys.Control|Keys.D2)) { Navigate(1);return true; }
-            if(key==(Keys.Control|Keys.Oemcomma)) { Navigate(2);return true; }
+            if(key==(Keys.Control|Keys.D3)) { Navigate(2);return true; }
+            if(key==(Keys.Control|Keys.Oemcomma)) { Navigate(3);return true; }
             return base.ProcessCmdKey(ref msg,key);
         }
         static string NameOf(int id) {
@@ -253,8 +259,9 @@ namespace KBHub {
             Controls.Add(rail);
             BuildKeys();
             BuildMacros();
+            BuildLinks();
             BuildSettings();
-            foreach(var p in new Control[]{keysPage,macrosPage,settingsPage}) { p.Visible=p==keysPage;Controls.Add(p); }
+            foreach(var p in new Control[]{keysPage,macrosPage,linksPage,settingsPage}) { p.Visible=p==keysPage;Controls.Add(p); }
             Controls.Add(fader);
             toast.Zone=()=>new Rectangle(rail.Right,Bar,ClientSize.Width-rail.Right,UI.Px(58));
             Controls.Add(toast);
@@ -347,9 +354,10 @@ namespace KBHub {
             devices.Width=Math.Min(profileMenu.Left-devices.Left-UI.Px(24),UI.Px(UI.Measure(devices.Text,UI.Font(15,true))+82));
             rail.SetBounds(0,Bar,UI.Px(60),h-Bar);
             var area=new Rectangle(rail.Right,Bar,w-rail.Right,h-Bar);
-            foreach(var p in new Control[]{keysPage,macrosPage,settingsPage,fader}) p.Bounds=area;
+            foreach(var p in new Control[]{keysPage,macrosPage,linksPage,settingsPage,fader}) p.Bounds=area;
             ArrangeKeys();
             ArrangeMacros();
+            ArrangeLinks();
             settingsPage.Invalidate();
             toast.Place();
         }
@@ -415,7 +423,7 @@ namespace KBHub {
             bool inherited=!assigned && mask!=0;
             if(!assigned && !Current.Bindings.TryGetValue(source,out id)) id=source;
             button.IconName=UI.Icon(id);
-            button.Text=Audio.IsVolume(id)?Current.AudioApps[assigned?Slot(source):source]+(id==Audio.Raise?"  +":"  −"):Target(id);
+            button.Text=Audio.IsVolume(id)?AppName(Current.AudioApps[assigned?Slot(source):source])+(id==Audio.Raise?"  +":"  −"):Target(id);
             button.ForeColor=inherited?UI.Sub:UI.Text;
             Tip(button,NameOf(source)+" · "+(inherited?"Inherited from Base · ":"")+button.Text);
             button.Invalidate();
@@ -459,7 +467,7 @@ namespace KBHub {
             bool pair=wheel && Current.Bindings.TryGetValue(Slot(175),out rise) && Current.Bindings.TryGetValue(Slot(174),out fall);
             audio.Selected=pair && rise==Audio.Raise && fall==Audio.Lower &&
                 Audio.Matches(Current.AudioApps[Slot(175)],Current.AudioApps[Slot(174)]);
-            audio.Text=audio.Selected?Current.AudioApps[Slot(175)]:"App volume";
+            audio.Text=audio.Selected?AppName(Current.AudioApps[Slot(175)]):"App volume";
             tracks.Selected=pair && rise==176 && fall==177;
             scroll.Selected=pair && rise==Remapper.ScrollUp && fall==Remapper.ScrollDown;
         }

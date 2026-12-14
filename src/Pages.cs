@@ -12,8 +12,8 @@ using System.Windows.Forms;
 namespace KBHub {
     // Icon navigation with an indicator that glides between destinations.
     sealed class Rail : Control {
-        static readonly string[] icons={"keyboard","macro","sliders"};
-        static readonly string[] names={"Keys  (Ctrl+1)","Macros  (Ctrl+2)","Settings  (Ctrl+,)"};
+        static readonly string[] icons={"keyboard","macro","plug","sliders"};
+        static readonly string[] names={"Keys  (Ctrl+1)","Macros  (Ctrl+2)","Integrations  (Ctrl+3)","Settings  (Ctrl+,)"};
         public Action<int> Pick;
         readonly ToolTip tips=UI.Tips();
         int index,from,hot=-1;
@@ -24,7 +24,7 @@ namespace KBHub {
             BackColor=UI.Bg;Cursor=Cursors.Hand;
             AccessibleName="Navigation";
         }
-        RectangleF Item(int i) { return new RectangleF(8,i<2?4+i*50:Height/UI.S-58,44,44); }
+        RectangleF Item(int i) { return new RectangleF(8,i<3?4+i*50:Height/UI.S-58,44,44); }
         public int Index {
             get { return index; }
             set {
@@ -34,7 +34,7 @@ namespace KBHub {
             }
         }
         int At(Point p) {
-            for(int i=0;i<3;i++) if(Item(i).Contains(p.X/UI.S,p.Y/UI.S)) return i;
+            for(int i=0;i<icons.Length;i++) if(Item(i).Contains(p.X/UI.S,p.Y/UI.S)) return i;
             return -1;
         }
         protected override void OnMouseMove(MouseEventArgs e) {
@@ -57,7 +57,7 @@ namespace KBHub {
             float y=Item(from).Y+(Item(index).Y-Item(from).Y)*travel;
             UI.Round(g,8,y,44,44,10,UI.Field,Color.Empty);
             UI.Round(g,8,y+13,3,18,1.5f,UI.Blue,Color.Empty);
-            for(int i=0;i<3;i++) {
+            for(int i=0;i<icons.Length;i++) {
                 var r=Item(i);
                 if(i==hot && i!=index) UI.Round(g,r.X,r.Y,r.Width,r.Height,10,UI.Lift(UI.Bg,12),Color.Empty);
                 UI.Glyph(g,icons[i],r.X+12,r.Y+12,i==index?UI.Text:i==hot?UI.Text:UI.Sub);
@@ -127,7 +127,7 @@ namespace KBHub {
         readonly Rail rail=new Rail();
         readonly Fader fader=new Fader();
         int page;
-        Control PageAt(int i) { return i==0?(Control)keysPage:i==1?macrosPage:settingsPage; }
+        Control PageAt(int i) { return i==0?(Control)keysPage:i==1?macrosPage:i==2?linksPage:settingsPage; }
         internal void Navigate(int next) {
             if(next==page) return;
             if(board.Choosing) SelectCap(board.Selected);
@@ -140,7 +140,8 @@ namespace KBHub {
             target.Visible=true;
             old.Visible=false;
             if(next==1) RefreshMacros();
-            if(next==2) RefreshSettings();
+            if(next==2) RefreshLinks();
+            if(next==3) RefreshSettings();
             if(animate) try { fader.Reveal(Fader.Snap(target)); } catch(Exception) { fader.Clear(); }
             toast.BringToFront();
         }

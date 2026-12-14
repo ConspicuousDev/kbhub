@@ -21,7 +21,9 @@ namespace KBHub {
         internal static string Normalize(string name) {
             return name.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)?name.Substring(0,name.Length-4):name;
         }
+        internal static void Report(string app,string level) { var notify=Feedback; if(notify!=null) notify(app,level); }
         public static void Queue(string app,int ticks) {
+            if(app==Spotify.Target) { Spotify.Queue(ticks);return; }
             lock(gate) {
                 int previous;
                 pending.TryGetValue(app,out previous);

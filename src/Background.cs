@@ -70,7 +70,7 @@ namespace KBHub {
             var pause=menu.Items.Add("Pause remapping",null,(s,e)=>Guard(SwitchEngine));
             var login=new ToolStripMenuItem("Start with Windows",null,(s,e)=>Guard(()=>AtLogin=!AtLogin));
             menu.Items.Add(login);
-            var update=menu.Items.Add("Check for updates",null,(s,e)=>{ShowEditor();Navigate(2);CheckUpdates();});
+            var update=menu.Items.Add("Check for updates",null,(s,e)=>{ShowEditor();Navigate(3);CheckUpdates();});
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Quit KBHub",null,(s,e)=>Quit());
             menu.Opening+=(s,e)=>{

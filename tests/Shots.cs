@@ -93,7 +93,8 @@ static class Shots {
                     d.Ask(f);
                 }});
                 Modal(f,"confirm",()=>Sheet.Confirm(f,"Delete Work?","The profile and its assignments are removed from this computer. Export it first to keep a copy.","Delete profile",true));
-                f.Navigate(2);Pump(600);Save(f,"settings");
+                f.Navigate(2);Pump(600);Save(f,"integrations");
+                f.Navigate(3);Pump(600);Save(f,"settings");
                 f.Fail("This is how an error is reported.");Pump(500);Save(f,"notice");
                 f.ShowVolume("Spotify","30%");Pump(500);
                 f.ShowVolume("Spotify","42%");Pump(60);
