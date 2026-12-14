@@ -15,7 +15,7 @@ namespace KBHub {
         public float TextSize=14;
         public bool Heavy=true;
         internal bool SuppressClick;
-        bool hot,pressed,selected,menu,busy;
+        bool pressed,selected,menu,busy;
         float hover,sel,open;
         readonly object hoverKey=new object(),selKey=new object(),openKey=new object();
         Timer spin;
@@ -63,7 +63,6 @@ namespace KBHub {
             base.Dispose(disposing);
         }
         void Heat(bool on) {
-            hot=on;
             float from=hover,to=on?1:0;
             Anim.Start(hoverKey,on?90:160,t=>{hover=from+(to-from)*t;Invalidate();});
         }

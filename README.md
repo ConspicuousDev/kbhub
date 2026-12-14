@@ -1,25 +1,25 @@
 # KBHub
 
-A small Windows keyboard editor with manual profiles. It opens directly on the key map. No game detection, sign-in or background service. It contacts GitHub only when you check for updates.
+A small Windows keyboard editor with manual profiles. It opens directly on the key map, with **Keys**, **Macros** and **Settings** in the left rail (Ctrl+1, Ctrl+2, Ctrl+comma). No game detection, sign-in or background service. It contacts GitHub only when you check for updates.
 
 ## Run on Windows x64
 
 Install **KBHub-Setup-x64.exe** from [GitHub Releases](https://github.com/ConspicuousDev/kbhub/releases/latest) with .NET Framework 4.8 or later installed. Exit older portable builds first. Setup installs under `%LOCALAPPDATA%\Programs\KBHub` for the current user. Launch from Start. Remove it through Windows Installed apps. Upgrades and uninstall keep profile files.
 
-Close or minimize the editor to keep KBHub running in the notification area. Click the icon to restore the editor. Right-click for pause, updates, startup and **Quit KBHub**. Launching KBHub again restores the running editor. **Start with Windows** is optional and starts hidden at sign-in. KBHub remembers the last profile and remapping switch. Master protection remains opt-in for each launch.
+Close or minimize the editor to keep KBHub running in the notification area. Click the icon to restore the editor. Right-click for pause, updates, startup and **Quit KBHub**. **Settings** has the same Quit button. Launching KBHub again restores the running editor. **Start with Windows** is optional and starts hidden at sign-in. KBHub remembers the last profile and remapping switch. Master protection remains opt-in for each launch.
 
-Use **… → Check for updates** for the latest stable GitHub release. Downloads require confirmation and a matching SHA-256 digest from the release metadata. Setup opens only after a second confirmation. The builds are unsigned. A digest detects a corrupted download but cannot establish publisher identity.
+Use **Settings → Check for updates** for the latest stable GitHub release. The button then offers the download, which must match the SHA-256 digest from the release metadata. Setup opens only after you click **Install and restart**. The builds are unsigned. A digest detects a corrupted download but cannot establish publisher identity.
 
 ## Assignments
 
 1. Open the profile menu at the top to switch, rename, create, import, export or delete profiles. Remaps start paused on first launch. Switching profiles pauses them too.
-2. Click the source key. Right-click the destination on the board, or click **Choose on keyboard** and select a destination. Esc dismisses the current picker or dialog. With no dialog open, Esc hides the assignment panel and expands the keyboard. Click a key to reopen it. The sidebar action menu includes media controls, scrolling and **Disable**. The curved arrow resets the selection.
+2. Click the source key. Right-click the destination on the board, or click **Choose on keyboard** and select a destination. Esc dismisses the current picker or dialog, then cancels **Choose on keyboard**. With neither active, Esc closes the assignment panel and the keyboard expands. Click a key to reopen it. The sidebar action menu includes media controls, scrolling and **Disable**. The curved arrow resets the selection. Errors and confirmations appear as notices inside the window.
 3. Turn on **Remapping**. Minimize to keep them active. Pause or exit to restore normal input. Use the mouse if you accidentally disable a necessary key.
 4. Edits save immediately in `%LOCALAPPDATA%\KBHub\Profiles`. **Export** writes one portable JSON file. **Import** validates it and creates a separate copy. Review imported assignments before enabling them.
 
 ## App volume
 
-Start playback in the music app. With no modifiers selected, click the roller, open **App volume**, and select the player. Turn on **Remapping**. Each volume key press adjusts matching sessions by two percentage points, leaving other programs and master volume alone. If the app is missing from the list, select its executable with **Choose an .exe file**. KBHub reads the filename without launching it.
+Start playback in the music app. With no modifiers selected, click the roller, open **App volume**, and select the player. Turn on **Remapping**. Each volume key press adjusts matching sessions by two percentage points, leaving other programs and master volume alone. If the app is missing from the list, select its executable with **Browse for an app**. KBHub reads the filename without launching it.
 
 To keep master volume available, select **Ctrl** and choose **App volume → System volume**. A single direction or any other key can use **Audio & media → App volume up** or **App volume down**. Search in the action picker works across all categories.
 
@@ -29,15 +29,15 @@ Audio targets save with the profile in version 3. Export a backup before adding 
 
 ### Checking an app assignment
 
-Select the roller and the modifier buttons for your app assignment. Open the app volume menu and select **Test [app] −2%** while playing audio. This sends one decrement directly to the app, bypassing the roller and keyboard hook. The editor briefly displays the session level read back from Windows or reports that the session was unavailable. It shows the last result when several sessions match.
+Select the roller and the modifier buttons for your app assignment. Open the app volume menu and select **Test one step down on [app]** while playing audio. This sends one decrement directly to the app, bypassing the roller and keyboard hook. The editor briefly displays the session level read back from Windows or reports that the session was unavailable. It shows the last result when several sessions match.
 
-If this test leaves master volume untouched but the hardware roller still changes it, **Protect master volume** is an optional workaround in the same menu. It starts off disabled, requires confirmation and lasts for this KBHub launch. While remapping is enabled, it watches the default multimedia output. It attempts to restore the previous level only for changes up to three percentage points in the same direction within 110 ms of an app-volume turn. This timing check cannot identify the hardware source. A simultaneous adjustment from another control can also be reversed. Rapid bursts may not be fully corrected. Toggle remapping off and on after switching audio outputs.
+If this test leaves master volume untouched but the hardware roller still changes it, **Protect master volume** is an optional workaround under **Settings → Audio**. It starts off disabled and lasts for this KBHub launch. While remapping is enabled, it watches the default multimedia output. It attempts to restore the previous level only for changes up to three percentage points in the same direction within 110 ms of an app-volume turn. This timing check cannot identify the hardware source. A simultaneous adjustment from another control can also be reversed. Rapid bursts may not be fully corrected. Toggle remapping off and on after switching audio outputs.
 
 ## Combinations
 
 Click a key or the roller. With all modifier buttons off, edit its base action. Select any combination of Ctrl, Shift, Alt and Win to edit a separate override. Each change saves immediately. Modifiers affect the current editing view only. All saved combinations work at the same time when remaps are enabled.
 
-For example, leave the base roller at volume. Click **Ctrl**, then **Skip tracks**. Leave Ctrl selected and click **Shift**, then **Scroll**. The roller now has three behaviors. Click **Combinations** to jump back to Base or a saved combination. Reset affects only the selected combination. The roller reset covers both directions. For just one direction use its menu and select **Use base action**.
+For example, leave the base roller at volume. Click **Ctrl**, then **Skip tracks**. Leave Ctrl selected and click **Shift**, then **Scroll**. The roller now has three behaviors. Click **Layers** to jump back to Base or a saved combination. Reset affects only the selected combination. The roller reset covers both directions. For just one direction use its menu and select **Use base action**.
 
 Matching uses the exact modifier set, with left and right treated alike. Unassigned combinations fall back to the base mapping with the held modifiers intact. Explicit overrides send a tap with trigger modifiers temporarily released. This keeps Ctrl + scroll from turning into zoom. A modifier cannot be its own trigger. Firmware Fn is unavailable. Some Windows shortcuts and AltGr layouts may handle modifiers differently.
 
@@ -51,7 +51,7 @@ Wait 100
 Ctrl+C
 ```
 
-**Save and assign** attaches the sequence to the selected combination. Pick its name from any other action menu to reuse it. **Macros** manages the profile's shared definitions. Editing a macro updates all uses. Deleting removes all its assignments. Remapping pauses while the editor is open.
+**Save and assign** attaches the sequence to the selected combination. Pick its name from any other action menu to reuse it. The **Macros** page lists the profile's shared definitions with their steps and the keys that use them. **New macro** there creates one without assigning it. Editing a macro updates all uses. Deleting removes all its assignments. Remapping pauses while the editor is open.
 
 Steps are key taps, shortcuts and waits in milliseconds. No shell commands or background recording. Use up to 100 steps with at most 10 seconds per wait and 30 seconds total waiting time. The active application receives each step. Press Esc during a wait, pause remapping or switch profiles to discard pending steps. Repeated triggers queue up to 400 pending steps. Keyboard auto-repeat does not repeat a macro. Each roller event can trigger one.
 
@@ -89,9 +89,10 @@ The Windows release workflow supports a manual build without publication. For a 
 - `src/Layout.cs` defines models and key geometry in keyboard units. Add model definitions and a detection match in `Devices.Detect` when introducing hardware. Keep the generic fallback available.
 - `src/Audio.cs` uses Windows Core Audio session volume on a worker thread.
 - `src/Input.cs` handles discovery and remapping. The native INPUT structure assumes x64.
-- `src/Board.cs` draws the keyboard and handles key selection. `src/Main.cs` owns the editor.
+- `src/Board.cs` draws the keyboard and handles key selection. `src/Main.cs` owns the window shell and the key editor. `src/Pages.cs` holds the navigation rail, page transitions, and the Macros and Settings pages.
+- `src/Theme.cs` has the palette, DPI scale, vector icons and the shared animation clock. Controls lay out and paint in 96 DPI units and scale by `UI.S`. `src/Window.cs` provides the frameless main window and the in-app dialogs.
 - `src/Macros.cs` defines modifier encoding and validates steps. `src/MacroDialog.cs` edits named macros.
 - `src/Profiles.cs` validates versioned JSON and atomically replaces saved profiles.
 - `tests/Tests.cs` exercises layout geometry, profile round trips, invalid assignments and input routing without installing a hook.
 - `src/Controls.cs` provides the shared buttons, vector icons and searchable picker.
-- `build.cmd ui` also runs the editor smoke tests in a temporary profile directory. These tests open windows and require an interactive desktop.
+- `build.cmd ui` also runs the editor smoke tests in a temporary profile directory. These tests open windows and require an interactive desktop. `build.cmd shots` walks through the interface and saves screenshots to `bin\shots`. Running the release workflow manually does both and uploads the screenshots as the `KBHub-Interface` artifact.

@@ -345,7 +345,7 @@ namespace KBHub {
             updating=true;
             Stage(1,"Checking GitHub for a newer release.");
             try {
-                var release=await Task.Run(Updates.Latest);
+                var release=await Task.Run(()=>Updates.Latest());
                 if(IsDisposed || quitting) return;
                 offered=release;
                 if(release==null) Stage(2,"You have the latest version.");
