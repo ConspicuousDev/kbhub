@@ -30,8 +30,6 @@ namespace KBHub {
         [DllImport("ntdll.dll")] static extern int RtlGetVersion(ref OsInfo info);
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr window,int attribute,ref int value,int size);
 
-        static readonly string regular="Segoe UI", strong="Segoe UI";
-        static readonly bool semibold;
         static UI() {
             Windows=Environment.OSVersion.Platform==PlatformID.Win32NT;
             if(Windows) {
@@ -48,9 +46,6 @@ namespace KBHub {
             string scale=Environment.GetEnvironmentVariable("KBHUB_SCALE");
             if(scale!=null && float.TryParse(scale,System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture,out forced) && forced>=1 && forced<=4) S=forced;
-            using(var probe=new Font("Segoe UI Semibold",12,FontStyle.Regular,GraphicsUnit.Pixel))
-                semibold=probe.Name=="Segoe UI Semibold";
-            if(semibold) strong="Segoe UI Semibold";
         }
         public static int Px(float v) { return (int)Math.Round(v*S); }
         public static Rectangle Px(float x,float y,float w,float h) { return new Rectangle(Px(x),Px(y),Px(w),Px(h)); }
@@ -61,7 +56,7 @@ namespace KBHub {
             int key=(int)Math.Round(size*8)*2+(bold?1:0);
             Font f;
             if(!fonts.TryGetValue(key,out f))
-                fonts[key]=f=new Font(bold?strong:regular,size,bold&&!semibold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+                fonts[key]=f=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
             return f;
         }
         // Face in device pixels for native text boxes.

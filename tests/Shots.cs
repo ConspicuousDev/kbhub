@@ -18,7 +18,7 @@ static class Shots {
     static void Save(Form f,string name) {
         var area=f.WindowState==FormWindowState.Maximized?Screen.FromControl(f).WorkingArea:f.Bounds;
         using(var b=new Bitmap(area.Width,area.Height,PixelFormat.Format32bppArgb)) {
-            using(var g=Graphics.FromImage(b)) g.CopyFromScreen(area.Location,Point.Empty,area.Size);
+            using(var g=Graphics.FromImage(b)) g.CopyFromScreen(area.Location,Point.Empty,area.Size,UI.Windows?CopyPixelOperation.SourceCopy|CopyPixelOperation.CaptureBlt:CopyPixelOperation.SourceCopy);
             b.Save(Path.Combine(output,(++count).ToString("D2")+"-"+name+".png"),ImageFormat.Png);
         }
         Console.WriteLine(name+"  "+f.Size.Width+"x"+f.Size.Height);
@@ -68,6 +68,7 @@ static class Shots {
                 SendKeys.SendWait("{ESC}");Pump(300);
                 f.Navigate(1);Pump(90);Save(f,"page-changing");
                 Pump(500);Save(f,"macros");
+                f.BeginInvoke((Action)(()=>{Pump(80);Save(f,"sheet-opening");}));
                 Modal(f,"macro-editor",()=>{using(var d=new MacroDialog(paste,null)) d.Ask(f);});
                 Modal(f,"confirm",()=>Sheet.Confirm(f,"Delete Work?","The profile and its assignments are removed from this computer. Export it first to keep a copy.","Delete profile",true));
                 f.Navigate(2);Pump(600);Save(f,"settings");

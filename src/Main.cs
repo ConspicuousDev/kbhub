@@ -365,6 +365,7 @@ namespace KBHub {
         void CloseSide() {
             if(!sideOpen) return;
             sideOpen=false;
+            if(side.ContainsFocus) ActiveControl=null;
             board.Choosing=false;
             board.Selected=null;
             mask=board.Layer=0;

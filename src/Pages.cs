@@ -136,6 +136,7 @@ namespace KBHub {
             if(animate) try { fader.Cover(Fader.Snap(old)); } catch(Exception) { animate=false;fader.Clear(); }
             page=next;
             rail.Index=next;
+            ActiveControl=null;
             target.Visible=true;
             old.Visible=false;
             if(next==1) RefreshMacros();
