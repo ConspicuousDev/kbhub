@@ -9,6 +9,9 @@ using KBHub;
 // Optional screenshot tour for reviewing the interface: build.cmd shots writes bin\shots\*.png.
 // Uses a temporary profile folder and never installs the keyboard hook.
 static class Shots {
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr window);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int ReleaseDC(IntPtr window,IntPtr dc);
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr target,int x,int y,int w,int h,IntPtr source,int sx,int sy,int op);
     static string output;
     static int count;
     static void Pump(int ms) {
@@ -18,7 +21,14 @@ static class Shots {
     static void Save(Form f,string name) {
         var area=f.WindowState==FormWindowState.Maximized?Screen.FromControl(f).WorkingArea:f.Bounds;
         using(var b=new Bitmap(area.Width,area.Height,PixelFormat.Format32bppArgb)) {
-            using(var g=Graphics.FromImage(b)) g.CopyFromScreen(area.Location,Point.Empty,area.Size,UI.Windows?CopyPixelOperation.SourceCopy|CopyPixelOperation.CaptureBlt:CopyPixelOperation.SourceCopy);
+            using(var g=Graphics.FromImage(b)) {
+                if(UI.Windows) {
+                    // CAPTUREBLT includes translucent windows such as a fading menu.
+                    IntPtr screen=GetDC(IntPtr.Zero),target=g.GetHdc();
+                    BitBlt(target,0,0,area.Width,area.Height,screen,area.X,area.Y,0x40CC0020);
+                    g.ReleaseHdc(target);ReleaseDC(IntPtr.Zero,screen);
+                } else g.CopyFromScreen(area.Location,Point.Empty,area.Size);
+            }
             b.Save(Path.Combine(output,(++count).ToString("D2")+"-"+name+".png"),ImageFormat.Png);
         }
         Console.WriteLine(name+"  "+f.Size.Width+"x"+f.Size.Height);
