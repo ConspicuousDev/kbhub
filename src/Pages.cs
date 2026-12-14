@@ -253,9 +253,9 @@ namespace KBHub {
                         tool.Location=new Point(UI.Px(right)-tool.Width,UI.Px(y+32)-tool.Height/2);
                         right-=tool.Width/UI.S+8;
                     }
-                    y+=72;
+                    y+=70;
                 }
-                if(Footer!=null) Footer.Location=new Point(UI.Px(28),UI.Px(y+10));
+                if(Footer!=null) Footer.Location=new Point(UI.Px(28),UI.Px(y+6));
             }
             protected override void OnPaint(PaintEventArgs e) {
                 var g=e.Graphics;
@@ -274,12 +274,12 @@ namespace KBHub {
                     float used=item.Tools.Sum(t=>t.Width/UI.S+8)+22;
                     UI.Write(g,item.Title,UI.Font(14.5f,true),UI.Text,new RectangleF(90,y+11,span-90-used,22));
                     UI.Write(g,item.About(),UI.Font(12.5f),UI.Sub,new RectangleF(90,y+33,span-90-used,20));
-                    y+=72;
+                    y+=70;
                 }
             }
         }
         SettingsView settingsPage;
-        internal Tile startSwitch,guardSwitch,updateButton;
+        internal Tile startSwitch,guardSwitch,overlaySwitch,updateButton;
         int updateStage;
         string updateNote="Contacts GitHub only when you check.",installer;
         Updates.Release offered;
@@ -294,6 +294,11 @@ namespace KBHub {
             settingsPage=new SettingsView {BackColor=UI.Bg};
             startSwitch=Toggle(()=>{AtLogin=!AtLogin;RefreshSettings();},"Start with Windows");
             guardSwitch=Toggle(()=>{protect=!protect;UpdateState();},"Protect master volume");
+            overlaySwitch=Toggle(()=>{
+                overlayOn=!overlayOn;
+                using(var key=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(SettingsKey)) key.SetValue("Overlay",overlayOn?1:0);
+                RefreshSettings();
+            },"Volume overlay");
             var open=Btn(settingsPage,"Open folder",0,0,144,()=>Process.Start(new ProcessStartInfo(folder){UseShellExecute=true}),"folder",false,36);
             var site=Btn(settingsPage,"",0,0,36,()=>Process.Start(new ProcessStartInfo("https://github.com/ConspicuousDev/kbhub"){UseShellExecute=true}),"link",false,36);
             Tip(site,"Open the project page on GitHub");
@@ -305,7 +310,10 @@ namespace KBHub {
             settingsPage.Footer=quit;
             settingsPage.Items.Add(new Setting {Section="GENERAL",Icon="startup",Title="Start with Windows",
                 About=()=>"Opens hidden in the tray when you sign in.",Tools=new Control[]{startSwitch}});
-            settingsPage.Items.Add(new Setting {Section="AUDIO",Icon="shield",Title="Protect master volume",
+            settingsPage.Items.Add(new Setting {Section="AUDIO",Icon="vol",Title="Volume overlay",
+                About=()=>"Shows the app and its level on screen when a key or the roller changes an app's volume.",
+                Tools=new Control[]{overlaySwitch}});
+            settingsPage.Items.Add(new Setting {Icon="shield",Title="Protect master volume",
                 About=()=>"Undoes small master-volume jumps while the roller controls an app. Off again after KBHub exits.",
                 Tools=new Control[]{guardSwitch}});
             settingsPage.Items.Add(new Setting {Section="PROFILES",Icon="folder",Title="Profile files",
@@ -317,6 +325,7 @@ namespace KBHub {
             if(settingsPage==null) return;
             try { startSwitch.Selected=AtLogin; } catch(Exception) { startSwitch.Enabled=false; }
             guardSwitch.Selected=protect;
+            overlaySwitch.Selected=overlayOn;
             bool busy=updateStage==1 || updateStage==4;
             updateButton.Busy=busy;updateButton.Enabled=!busy;
             updateButton.Primary=updateStage==3 || updateStage==5;

@@ -80,6 +80,10 @@ static class Editor {
                 Require(!f.guardSwitch.Selected);
                 f.Navigate(0);Application.DoEvents();
                 Require(board.Visible && board.Selected.Code==65);
+                f.ShowVolume("Spotify","42%");Application.DoEvents();
+                Require(f.overlay.Visible && Math.Abs(f.overlay.Level-.42f)<.001f && f.overlaySwitch.Selected);
+                f.ShowVolume("Spotify","No audio session");Application.DoEvents();
+                Require(f.overlay.Level<0);
                 if(UI.Windows) {
                     // The frameless window must come back at the size it had.
                     var size=f.Size;

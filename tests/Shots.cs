@@ -19,7 +19,9 @@ static class Shots {
         while(DateTime.UtcNow<end) { Application.DoEvents();System.Threading.Thread.Sleep(8); }
     }
     static void Save(Form f,string name) {
-        var area=f.WindowState==FormWindowState.Maximized?Screen.FromControl(f).WorkingArea:f.Bounds;
+        Save(f,name,f.WindowState==FormWindowState.Maximized?Screen.FromControl(f).WorkingArea:f.Bounds);
+    }
+    static void Save(Form f,string name,Rectangle area) {
         using(var b=new Bitmap(area.Width,area.Height,PixelFormat.Format32bppArgb)) {
             using(var g=Graphics.FromImage(b)) {
                 if(UI.Windows) {
@@ -85,6 +87,13 @@ static class Shots {
                 Modal(f,"confirm",()=>Sheet.Confirm(f,"Delete Work?","The profile and its assignments are removed from this computer. Export it first to keep a copy.","Delete profile",true));
                 f.Navigate(2);Pump(600);Save(f,"settings");
                 f.Fail("This is how an error is reported.");Pump(500);Save(f,"notice");
+                f.ShowVolume("Spotify","30%");Pump(500);
+                f.ShowVolume("Spotify","42%");Pump(60);
+                var around=Rectangle.Inflate(f.overlay.Bounds,UI.Px(60),UI.Px(40));
+                Save(f,"overlay-moving",around);
+                Pump(400);Save(f,"overlay",around);
+                f.ShowVolume("Spotify","No audio session");Pump(400);Save(f,"overlay-missing",around);
+                if(UI.Windows && Form.ActiveForm==f.overlay) throw new Exception("The overlay took focus.");
                 var size=f.Size;
                 f.WindowState=FormWindowState.Maximized;Pump(700);
                 f.Navigate(0);Pump(600);Save(f,"maximized");

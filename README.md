@@ -23,13 +23,15 @@ Start playback in the music app. With no modifiers selected, click the roller, o
 
 To keep master volume available, select **Ctrl** and choose **App volume → System volume**. A single direction or any other key can use **Audio & media → App volume up** or **App volume down**. Search in the action picker works across all categories.
 
+Each change shows a small overlay near the bottom of the screen with the app and its new level. It never takes focus and ignores the mouse. Turn it off under **Settings → Audio → Volume overlay**.
+
 KBHub uses the program's executable name across active output devices. Programs sharing a name, including multiple tabs in the same browser, cannot be separated. KBHub does not classify sound as music, chat or gameplay. Sessions without a single identifiable owner are skipped. When a target has no accessible audio session its binding does nothing. The app never substitutes system volume for a missing player. Pausing or quitting KBHub restores native roller behavior.
 
 Audio targets save with the profile in version 3. Export a backup before adding a target if you need compatibility with older builds.
 
 ### Checking an app assignment
 
-Select the roller and the modifier buttons for your app assignment. Open the app volume menu and select **Test one step down on [app]** while playing audio. This sends one decrement directly to the app, bypassing the roller and keyboard hook. The editor briefly displays the session level read back from Windows or reports that the session was unavailable. It shows the last result when several sessions match.
+Select the roller and the modifier buttons for your app assignment. Open the app volume menu and select **Test one step down on [app]** while playing audio. This sends one decrement directly to the app, bypassing the roller and keyboard hook. The overlay displays the session level read back from Windows or reports that the session was unavailable. It shows the last result when several sessions match.
 
 If this test leaves master volume untouched but the hardware roller still changes it, **Protect master volume** is an optional workaround under **Settings → Audio**. It starts off disabled and lasts for this KBHub launch. While remapping is enabled, it watches the default multimedia output. It attempts to restore the previous level only for changes up to three percentage points in the same direction within 110 ms of an app-volume turn. This timing check cannot identify the hardware source. A simultaneous adjustment from another control can also be reversed. Rapid bursts may not be fully corrected. Toggle remapping off and on after switching audio outputs.
 

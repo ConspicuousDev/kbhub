@@ -190,14 +190,17 @@ namespace KBHub {
                 menu.Reload();
             } catch(Exception) { /* Manual executable selection remains available. */ }
         }
+        internal readonly Overlay overlay=new Overlay();
+        bool overlayOn=true;
+        // Volume changes show on screen wherever the user is. With the overlay off, only the open editor reports them.
+        internal void ShowVolume(string app,string level) {
+            if(overlayOn) overlay.Say(app,level);
+            else if(Visible && WindowState!=FormWindowState.Minimized) toast.Say(app+"  ·  "+level,"vol",UI.Blue,2000);
+        }
         void AudioResult(string app,string level) {
             if(!IsHandleCreated || IsDisposed || Disposing) return;
-            try {
-                BeginInvoke((Action)(()=>{
-                    if(!Visible || WindowState==FormWindowState.Minimized) return;
-                    toast.Say(app+"  ·  "+level,"vol",UI.Blue,2000);
-                }));
-            } catch(InvalidOperationException) { /* Closed while a volume request completed. */ }
+            try { BeginInvoke((Action)(()=>ShowVolume(app,level))); }
+            catch(InvalidOperationException) { /* Closed while a volume request completed. */ }
         }
         protected override bool ProcessCmdKey(ref Message msg,Keys key) {
             if(key==Keys.Escape && page==0 && sideOpen) {
@@ -275,7 +278,11 @@ namespace KBHub {
                 }));
             };
             Shown+=(s,e)=>{Audio.Feedback+=AudioResult;Idle();};
-            FormClosed+=(s,e)=>{Audio.Feedback-=AudioResult;engine.Dispose();tips.Dispose();};
+            FormClosed+=(s,e)=>{Audio.Feedback-=AudioResult;engine.Dispose();tips.Dispose();overlay.Dispose();};
+            try {
+                using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(SettingsKey))
+                    overlayOn=key==null || !Object.Equals(key.GetValue("Overlay"),0);
+            } catch(Exception) { /* Keep the default. */ }
             Arrange();
         }
         void BuildKeys() {
