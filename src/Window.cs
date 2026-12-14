@@ -139,6 +139,10 @@ namespace KBHub {
         protected readonly Note Heading=new Note {TextSize=17,Heavy=true};
         protected Pill Notice;
         Form scrim;
+        // Dims the owner. The modal loop disables it along with every other window.
+        sealed class Scrim : Form {
+            protected override bool ShowWithoutActivation { get { return true; } }
+        }
         public Sheet(string title,int width,int height) {
             FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;
             StartPosition=FormStartPosition.Manual;
@@ -187,8 +191,8 @@ namespace KBHub {
             UI.Corners(this,12);
             bool fade=UI.Windows && UI.Motion && !Anim.Instant;
             if(UI.Windows && live && !Anim.Instant) {
-                scrim=new Form {FormBorderStyle=FormBorderStyle.None,ShowInTaskbar=false,StartPosition=FormStartPosition.Manual,
-                    BackColor=Color.Black,Opacity=fade?0:.5,Bounds=area,Enabled=false};
+                scrim=new Scrim {FormBorderStyle=FormBorderStyle.None,ShowInTaskbar=false,StartPosition=FormStartPosition.Manual,
+                    BackColor=Color.Black,Opacity=fade?0:.5,Bounds=area};
                 if(UI.Win11 && owner.WindowState==FormWindowState.Normal) UI.Corners(scrim,8);
                 scrim.Show(owner);
             }
