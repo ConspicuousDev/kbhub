@@ -12,6 +12,7 @@ namespace KBHub {
         public Profile Profile;
         public Action<Cap> Pick,Assign;
         public bool Choosing;
+        public int Layer;
         Cap hover;
         public Board() { DoubleBuffered=true; ResizeRedraw=true; }
         float Units { get { return KeysShown.Max(k=>k.Box.Right); } }
@@ -43,7 +44,7 @@ namespace KBHub {
             g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             g.TranslateTransform(Origin.X,Origin.Y);
             g.ScaleTransform(Unit/50,Unit/50);
-            Render(g,Units*50,KeysShown,Profile,Selected,hover);
+            Render(g,Units*50,KeysShown,Profile,Selected,hover,Layer);
         }
         static Color C(int rgb) { return Color.FromArgb(unchecked((int)0xff000000)|rgb); }
         static void Shape(Graphics g,float x,float y,float w,float h,float r,int top,int bottom) {
@@ -86,7 +87,7 @@ namespace KBHub {
                 }
             }
         }
-        static void Render(Graphics g,float width,List<Cap> keys,Profile profile,Cap selected,Cap hover) {
+        static void Render(Graphics g,float width,List<Cap> keys,Profile profile,Cap selected,Cap hover,int layer) {
             Shape(g,-10,-12,width+20,392,12,0x14161a,0x050609);
             Shape(g,-10,-14,width+20,388,11,0x686c74,0x30313a);
             Shape(g,-9,-13,width+18,385,10,0x373a41,0x1e2026);
@@ -97,7 +98,7 @@ namespace KBHub {
             foreach(var k in keys) {
                 var a=k.Box;
                 float x=a.X*50,y=a.Y*50,w=a.Width*50,h=a.Height*50;
-                bool mapped=profile!=null && profile.Bindings.ContainsKey(k.Code);
+                bool mapped=profile!=null && profile.Bindings.ContainsKey(Combo.Slot(k.Code,layer));
                 bool focus=k==selected, hot=k==hover;
                 Color ink=Color.FromArgb(109+(int)(x/width*78),222-(int)(x/width*60),255);
                 if(mapped) ink=MainWindow.Green;
@@ -105,7 +106,7 @@ namespace KBHub {
                 if(k.Code==174 || k.Code==175) {
                     if(k.Code==175) continue;
                     bool active=Wheel(selected)||Wheel(hover);
-                    bool bound=mapped || (profile!=null && profile.Bindings.ContainsKey(175));
+                    bool bound=mapped || (profile!=null && profile.Bindings.ContainsKey(Combo.Slot(175,layer)));
                     int rim=active ? 0x65cfff : bound ? 0x50e1b0 : 0x141619;
                     Shape(g,x,0,125,37,6,rim,rim);
                     Shape(g,x+2,2,121,33,5,0x080a0c,0x181a1f);

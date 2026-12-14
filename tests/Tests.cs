@@ -41,6 +41,33 @@ static class Tests {
             r.Map[175]=176;
             Assert(!r.Process(175,0,0) && r.LastResult=="Send failed");
         }
+        events="";
+        using(var r=new Remapper((key,up)=>{events+=key+(up?"-":"+"); return true;})) {
+            r.Map[175]=176;
+            r.Map[Combo.Slot(175,1)]=Remapper.ScrollUp;
+            r.Map[Combo.Slot(175,3)]=179;
+            Assert(!r.Process(162,0,0));
+            Assert(r.Process(175,16,0) && r.Process(175,144,0));
+            Assert(events=="162-1001+162+");
+            events="";
+            Assert(!r.Process(161,0,0));
+            Assert(r.Process(175,0,0));
+            Assert(events.Contains("179+179-") && events.Contains("161-") && events.Contains("162-"));
+            r.Process(162,128,0);
+            Assert(r.Process(175,128,0));
+            events="";
+            Assert(r.Process(175,0,0) && r.Process(175,128,0));
+            Assert(events=="176+176-");
+            r.Process(161,128,0);
+            var m=new Macro {Name="Select",Script="Ctrl+A\r\nCtrl+C"};
+            m.Compile();
+            r.Macros[-1]=m;
+            r.Map[65]=-1;
+            events="";
+            Assert(r.Process(65,0,0) && r.Process(65,0,0) && r.Process(65,128,0));
+            Assert(events=="162+65+65-162-162+67+67-162-");
+            Assert(!r.Process(65,16,Remapper.OwnTag));
+        }
         CheckLayout(Logitech.Rapid,95);
         CheckLayout(Model.Generic,110);
         string dir=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString())).FullName;
@@ -62,10 +89,22 @@ static class Tests {
             Assert(scroll.Bindings[174]==Remapper.ScrollDown && scroll.Bindings[175]==Remapper.ScrollUp);
             try { p.Assign(99,999); throw new Exception("Accepted invalid binding"); }
             catch(InvalidDataException) { Assert(!p.Bindings.ContainsKey(99)); }
+            var macro=new Macro { Name="Copy",Script="Ctrl+C\nWait 100\nCtrl+V" };
+            int slot=Combo.Slot(174,15);
+            p.SaveMacro(0,macro,slot);
+            var loaded=Profile.Read(p.FilePath);
+            Assert(loaded.Version==2 && loaded.Macros[loaded.Bindings[slot]].Steps[1].Wait==100);
+            loaded.FilePath=p.FilePath;
+            loaded.DeleteMacro(loaded.Bindings[slot]);
+            Assert(!Profile.Read(p.FilePath).Bindings.ContainsKey(slot));
+            try { p.SaveMacro(0,new Macro {Name="Invalid",Script="Wait -1"},slot); throw new Exception("Bad macro accepted"); }
+            catch(FormatException) { Assert(p.Macros.Count==1 && p.Bindings[slot]==-1); }
+            File.WriteAllText(backup,"{\"Name\":\"Legacy\",\"Version\":1,\"Bindings\":[{\"Key\":175,\"Value\":176}]}");
+            Assert(Profile.Read(backup).Bindings[175]==176);
             File.WriteAllText(backup,"{\"Name\":\"Invalid\",\"Version\":2,\"Bindings\":[]}");
             try { Profile.Read(backup); throw new Exception("Accepted unknown version"); }
             catch(InvalidDataException) {}
-            Console.WriteLine("Input routing, layouts and profiles passed.");
+            Console.WriteLine("Input routing, combinations, macros, layouts and profiles passed.");
         } finally { Directory.Delete(dir,true); }
     }
 }
