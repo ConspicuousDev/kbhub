@@ -132,6 +132,13 @@ static class Editor {
                 f.Show(); Application.DoEvents();
                 var buttons=f.Controls.OfType<Tile>();
                 buttons.Single(t=>t.Text=="Timing").PerformClick();
+                if(UI.Windows) {
+                    // The real keyboard capture installs and removes cleanly.
+                    f.StartRecording();Application.DoEvents();
+                    Require(f.Recording);
+                    f.StopRecording();
+                    Require(!f.Recording);
+                }
                 f.StartRecording(false);
                 f.Captured(162,false,0);f.Captured(67,false,40);f.Captured(67,true,90);f.Captured(162,true,130);f.Captured(65,false,200);f.Captured(65,true,260);
                 f.StopRecording();
