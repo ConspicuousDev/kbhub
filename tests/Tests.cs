@@ -16,7 +16,29 @@ static class Tests {
             foreach(var b in caps) if(a!=b) Assert(!a.Box.IntersectsWith(b.Box));
         }
     }
+    static void CheckUpdates() {
+        const string digest="sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        Func<string,Stream> bytes=s=>new MemoryStream(System.Text.Encoding.UTF8.GetBytes(s));
+        Func<string,string> release=tag=>"{'tag_name':'"+tag+"','assets':[{'name':'KBHub-Setup-x64.exe','size':3,'digest':'"+digest+"'}]}";
+        Func<string,Updates.Release> parse=json=>Updates.Parse(bytes(json.Replace((char)39,(char)34)));
+        Assert(parse(release("v"+Updates.VersionName))==null);
+        Assert(parse(release("v0.1.0"))==null);
+        Assert(parse("{'prerelease':true}")==null && parse("{'draft':true}")==null);
+        var info=parse(release("v99.0.0"));
+        Assert(info.Setup.Size==3);
+        using(var output=new MemoryStream()) Updates.CopyVerified(bytes("abc"),output,info.Setup);
+        foreach(string bad in new[]{"abd","ab","abcd"}) {
+            try { Updates.CopyVerified(bytes(bad),new MemoryStream(),info.Setup); throw new Exception("Invalid installer accepted"); }
+            catch(InvalidDataException) {}
+        }
+        foreach(string bad in new[]{release("v99.0.0").Replace(digest,""),release("v99.0.0").Replace("KBHub-Setup","Other"),release("v99.0.0/other")}) {
+            try { parse(bad); throw new Exception("Invalid release accepted"); }
+            catch(InvalidDataException) {}
+        }
+        Console.WriteLine("Stable release selection and installer verification passed.");
+    }
     public static void Main() {
+        CheckUpdates();
         string events="";
         using(var r=new Remapper((key,up)=>{ events+=key+(up?"-":"+"); return true; })) {
             r.Map[175]=176;

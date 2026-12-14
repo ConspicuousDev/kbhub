@@ -1,12 +1,18 @@
 # KBHub
 
-A small Windows keyboard editor with manual profiles. It opens directly on the key map. No game detection, account, network calls, startup task or resident service.
+A small Windows keyboard editor with manual profiles. It opens directly on the key map. No game detection, sign-in or background service. It contacts GitHub only when you check for updates.
 
 ## Run on Windows x64
 
-With .NET Framework 4.8 installed, run `build.cmd` in the repository root. It uses the framework C# compiler and runs the tests. Open `bin\KBHub.exe`. No installer or package restore is needed.
+Install **KBHub-Setup-x64.exe** from [GitHub Releases](https://github.com/ConspicuousDev/kbhub/releases/latest) with .NET Framework 4.8 or later installed. Exit older portable builds first. Setup installs under `%LOCALAPPDATA%\Programs\KBHub` for the current user. Launch from Start. Remove it through Windows Installed apps. Upgrades and uninstall keep profile files.
 
-1. Open the profile menu at the top to switch, rename, create, import, export or delete profiles. Remaps start paused. Switching profiles pauses them too.
+Close or minimize the editor to keep KBHub running in the notification area. Click the icon to restore the editor. Right-click for pause, updates, startup and **Quit KBHub**. Launching KBHub again restores the running editor. **Start with Windows** is optional and starts hidden at sign-in. KBHub remembers the last profile and remapping switch. Master protection remains opt-in for each launch.
+
+Use **… → Check for updates** for the latest stable GitHub release. Downloads require confirmation and a matching SHA-256 digest from the release metadata. Setup opens only after a second confirmation. The builds are unsigned. A digest detects a corrupted download but cannot establish publisher identity.
+
+## Assignments
+
+1. Open the profile menu at the top to switch, rename, create, import, export or delete profiles. Remaps start paused on first launch. Switching profiles pauses them too.
 2. Click the source key. Right-click the destination on the board, or click **Choose on keyboard** and select a destination. Esc dismisses the current picker or dialog. With no dialog open, Esc hides the assignment panel and expands the keyboard. Click a key to reopen it. The sidebar action menu includes media controls, scrolling and **Disable**. The curved arrow resets the selection.
 3. Turn on **Remapping**. Minimize to keep them active. Pause or exit to restore normal input. Use the mouse if you accidentally disable a necessary key.
 4. Edits save immediately in `%LOCALAPPDATA%\KBHub\Profiles`. **Export** writes one portable JSON file. **Import** validates it and creates a separate copy. Review imported assignments before enabling them.
@@ -17,7 +23,7 @@ Start playback in the music app. With no modifiers selected, click the roller, o
 
 To keep master volume available, select **Ctrl** and choose **App volume → System volume**. A single direction or any other key can use **Audio & media → App volume up** or **App volume down**. Search in the action picker works across all categories.
 
-KBHub uses the program's executable name across active output devices. Programs sharing a name, including multiple tabs in the same browser, cannot be separated. KBHub does not classify sound as music, chat or gameplay. Sessions without a single identifiable owner are skipped. When a target has no accessible audio session its binding does nothing. The app never substitutes system volume for a missing player. Pausing or closing KBHub restores native roller behavior.
+KBHub uses the program's executable name across active output devices. Programs sharing a name, including multiple tabs in the same browser, cannot be separated. KBHub does not classify sound as music, chat or gameplay. Sessions without a single identifiable owner are skipped. When a target has no accessible audio session its binding does nothing. The app never substitutes system volume for a missing player. Pausing or quitting KBHub restores native roller behavior.
 
 Audio targets save with the profile in version 3. Export a backup before adding a target if you need compatibility with older builds.
 
@@ -49,7 +55,7 @@ Ctrl+C
 
 Steps are key taps, shortcuts and waits in milliseconds. No shell commands or background recording. Use up to 100 steps with at most 10 seconds per wait and 30 seconds total waiting time. The active application receives each step. Press Esc during a wait, pause remapping or switch profiles to discard pending steps. Repeated triggers queue up to 400 pending steps. Keyboard auto-repeat does not repeat a macro. Each roller event can trigger one.
 
-KBHub 0.5 reads 0.2 through 0.4 profiles. Adding a macro or combination upgrades that profile to version 2. Export a backup first if you need to return to 0.2. Review imported shortcuts before enabling them.
+KBHub 0.6 reads profiles from 0.2 through 0.5.1. Adding a macro or combination upgrades that profile to version 2. Export a backup first if you need to return to 0.2. Review imported shortcuts before enabling them.
 
 ## Roller test
 
@@ -71,6 +77,12 @@ KBHub checks the [Logitech USB ID](https://support.logi.com/hc/en-us/articles/23
 This build uses Windows virtual keys. Non-US punctuation, Num Lock, reserved shortcuts, elevated apps, raw-input games and simultaneous presses of a physical key and its remapped equivalent can behave differently. KBHub ignores its own output and injected non-volume keys. Driver-generated volume keys can be mapped. The hook runs only while enabled. If input stops being remapped, pause and enable again.
 
 No device writes are implemented. Use the keyboard controls or G HUB for actuation and Rapid Trigger. Live analog travel, RGB control and onboard profile editing remain unverified.
+
+## Building and releasing
+
+Run `build.cmd` for a portable executable and the automated tests. The .NET Framework 4.8 compiler is used directly. For setup, install NSIS 3 and run `installer\build.ps1` in PowerShell. The output is `bin\KBHub-Setup-x64.exe`.
+
+The Windows release workflow supports a manual build without publication. For a stable release, update both version attributes in `src/Version.cs`, commit the change, and push a matching tag such as `v0.6.1`. The workflow checks the version, tests and builds the installer, and attaches it to a GitHub Release. Ordinary commits do not trigger publication. If publishing manually, use the same installer filename, a stable three-part version tag, and mark the release latest. A public repository with a published release is required for the anonymous updater.
 
 ## Development
 

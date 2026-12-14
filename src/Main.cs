@@ -7,7 +7,7 @@ using System.Threading;
 using System.Collections.Generic;
 
 namespace KBHub {
-    sealed class MainWindow : Form {
+    sealed partial class MainWindow : Form {
         public static readonly Color Accent=UI.Blue, Green=Color.FromArgb(95,230,185);
         static readonly Color Surface=UI.Panel, Slate=UI.Field,
             Muted=Color.FromArgb(164,175,193), Deep=UI.Bg;
@@ -92,12 +92,18 @@ namespace KBHub {
         Model detected;
 
         [STAThread]
-        static void Main() {
+        static void Main(string[] args) {
             using(var mutex=new Mutex(false,@"Local\KBHub.remapper")) {
-                if(!mutex.WaitOne(0)) { MessageBox.Show("KBHub is already running."); return; }
+                bool hidden=args.Contains("--tray");
+                try { if(!mutex.WaitOne(0)) {if(!hidden) SignalExisting();return;} }
+                catch(AbandonedMutexException) { }
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                try { Application.Run(new MainWindow(Devices.Detect())); }
+                try {
+                    var editor=new MainWindow(Devices.Detect());
+                    editor.AttachTray(hidden);
+                    Application.Run(editor);
+                }
                 catch(Exception ex) {
                     MessageBox.Show(ex.ToString(),"KBHub startup error",MessageBoxButtons.OK,MessageBoxIcon.Error);
                 }
@@ -273,14 +279,17 @@ namespace KBHub {
                 m.Open();
             },"keyboard",true);
             devices.Height=48; devices.BackColor=Deep; devices.Font=Face(22,true);
-            profileMenu=Btn(this,"",ClientSize.Width-466,21,256,Profiles,"profile",true);
+            profileMenu=Btn(this,"",ClientSize.Width-475,21,214,Profiles,"profile",true);
             profileMenu.Anchor=AnchorStyles.Top|AnchorStyles.Right;
             profileMenu.BackColor=Surface;profileMenu.Outline=UI.Edge;
-            toggle=Btn(this,"Remapping",ClientSize.Width-196,21,174,()=> {
-                if(engine.Active) engine.Dispose(); else engine.Start();
-                UpdateState();
+            toggle=Btn(this,"Remapping",ClientSize.Width-250,21,174,()=> {
+                SwitchEngine();
             });
             toggle.Anchor=profileMenu.Anchor;
+            options=Btn(this,"",ClientSize.Width-64,21,42,Options,"more");
+            options.Anchor=toggle.Anchor;
+            options.BackColor=Surface;
+            Tip(options,"Settings and updates");
             toggle.Switch=true;
             toggle.BackColor=Surface;
             Tip(toggle,"Toggle remapping for all keyboards");
@@ -439,6 +448,7 @@ namespace KBHub {
         void UpdateState() {
             engine.AudioApps=Current.AudioApps; engine.Map=Current.Bindings; engine.Macros=Current.Macros;
             Audio.Protect(protect && engine.Active && Current.AudioApps.Count!=0);
+            SyncTray();
             toggle.Selected=engine.Active;
             toggle.Invalidate();
         }

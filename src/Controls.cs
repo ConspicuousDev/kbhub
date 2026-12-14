@@ -36,6 +36,7 @@ namespace KBHub {
             using(var b=new SolidBrush(color)) {
                 Action<int,int,int,int> l=(a,c,d,e)=>g.DrawLine(p,a,c,d,e);
                 switch(kind) {
+                    case "more":for(int i=2;i<=16;i+=7)g.FillEllipse(b,i,8,3.5f,3.5f);break;
                     case "down": l(5,8,10,13);l(10,13,15,8);break;
                     case "up": l(5,12,10,7);l(10,7,15,12);break;
                     case "tick":l(3,10,8,15);l(8,15,17,5);break;

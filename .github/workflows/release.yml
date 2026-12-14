@@ -1,0 +1,49 @@
+name: Build Windows release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install NSIS if absent
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
+            choco install nsis --yes --no-progress
+          }
+      - name: Compile and test
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            ./installer/build.ps1 -Tag $env:GITHUB_REF_NAME
+          } else {
+            ./installer/build.ps1
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KBHub-Setup
+          path: bin/KBHub-Setup-x64.exe
+          if-no-files-found: error
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: KBHub-Setup
+      - name: Publish the tagged release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME KBHub-Setup-x64.exe --repo $env:GITHUB_REPOSITORY --verify-tag --generate-notes
