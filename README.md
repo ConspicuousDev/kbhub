@@ -21,6 +21,12 @@ KBHub uses the program's executable name across active output devices. Programs 
 
 Audio targets save with the profile in version 3. Export a backup before adding a target if you need compatibility with older builds.
 
+### Checking an app assignment
+
+Select the roller and the modifier buttons for your app assignment. Open the app volume menu and select **Test [app] −2%** while playing audio. This sends one decrement directly to the app, bypassing the roller and keyboard hook. The editor briefly displays the session level read back from Windows or reports that the session was unavailable. It shows the last result when several sessions match.
+
+If this test leaves master volume untouched but the hardware roller still changes it, **Protect master volume** is an optional workaround in the same menu. It starts off disabled, requires confirmation and lasts for this KBHub launch. While remapping is enabled, it watches the default multimedia output. It attempts to restore the previous level only for changes up to three percentage points in the same direction within 110 ms of an app-volume turn. This timing check cannot identify the hardware source. A simultaneous adjustment from another control can also be reversed. Rapid bursts may not be fully corrected. Toggle remapping off and on after switching audio outputs.
+
 ## Combinations
 
 Click a key or the roller. With all modifier buttons off, edit its base action. Select any combination of Ctrl, Shift, Alt and Win to edit a separate override. Each change saves immediately. Modifiers affect the current editing view only. All saved combinations work at the same time when remaps are enabled.

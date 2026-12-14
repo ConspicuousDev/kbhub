@@ -87,6 +87,23 @@ static class Tests {
             Assert(Math.Abs(sessions["Spotify"]-.52f)<.00001f && sessions["Discord"]==.70f && sessions["Game"]==.80f);
             Assert(Audio.Adjust(.99f,2)==1f && Audio.Adjust(.01f,-2)==0f);
         }
+        events="";
+        using(var r=new Remapper((key,up)=>{events+=key+(up?"-":"+");return true;})) {
+            r.Map[174]=Remapper.ScrollDown;
+            r.Map[Combo.Slot(174,1)]=Audio.Lower;
+            r.AudioApps[Combo.Slot(174,1)]="chrome";
+            r.SendAudio=(app,delta)=>events+=app+delta;
+            Assert(r.Process(174,16,0));
+            r.Process(162,0,0);
+            Assert(r.Process(174,16,0) && r.Process(174,144,0));
+            Assert(events=="1002+1002-chrome-1");
+            Assert(Audio.Normalize("chrome.exe")=="chrome");
+        }
+        Assert(Audio.Coincides(50,-1,.5f,.48f));
+        Assert(!Audio.Coincides(120,-1,.5f,.48f));
+        Assert(!Audio.Coincides(20,1,.5f,.48f));
+        Assert(!Audio.Coincides(20,-1,.5f,.40f));
+        Assert(!Audio.Coincides(20,0,.5f,.48f));
         CheckLayout(Logitech.Rapid,95);
         CheckLayout(Model.Generic,110);
         string dir=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString())).FullName;

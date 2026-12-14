@@ -7,7 +7,7 @@ using System.Threading;
 namespace KBHub {
     // The worker owns the COM objects. Only executable names and increments
     // cross the keyboard hook, never an audio endpoint or session reference.
-    static class Audio {
+    public static partial class Audio {
         internal const int Raise=1003,Lower=1004;
         public static bool IsVolume(int id) {return id==Raise || id==Lower;}
         public static float Adjust(float level,int ticks) {return Math.Max(0f,Math.Min(1f,level+ticks*.02f));}
@@ -17,6 +17,10 @@ namespace KBHub {
         static readonly object gate=new object();
         static readonly Dictionary<string,int> pending=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
         static bool running;
+        public static event Action<string,string> Feedback;
+        internal static string Normalize(string name) {
+            return name.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)?name.Substring(0,name.Length-4):name;
+        }
         public static void Queue(string app,int ticks) {
             lock(gate) {
                 int previous;
@@ -39,12 +43,25 @@ namespace KBHub {
                     batch=new Dictionary<string,int>(pending,StringComparer.OrdinalIgnoreCase);
                     pending.Clear();
                 }
-                Visit((name,volume)=>Apply(batch,name,()=>{
-                    float level;
-                    Marshal.ThrowExceptionForHR(volume.Get(out level));
-                    return level;
-                },value=>volume.Set(value,IntPtr.Zero)));
+                var result=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+                foreach(var pair in batch) if(pair.Value!=0) result[pair.Key]="No audio session";
+                Visit((name,volume)=> {
+                    if(!result.ContainsKey(name)) return;
+                    try {
+                        Apply(batch,name,()=>Read(volume),value=>{
+                            Marshal.ThrowExceptionForHR(volume.Set(value,IntPtr.Zero));
+                            result[name]=Math.Round(Read(volume)*100)+"%";
+                        });
+                    } catch(COMException) {result[name]="Volume unavailable";}
+                });
+                var notify=Feedback;
+                if(notify!=null) foreach(var item in result) notify(item.Key,item.Value);
             }
+        }
+        static float Read(IVolume volume) {
+            float level;
+            Marshal.ThrowExceptionForHR(volume.Get(out level));
+            return level;
         }
         public static string[] Applications() {
             var apps=new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -87,7 +104,7 @@ namespace KBHub {
                                 // Skip expired sessions, system sounds and sessions without a single owner.
                                 if(info.State(out state)!=0 || state==2 || info.ProcessId(out pid)!=0 || pid<=0) continue;
                                 using(var proc=Process.GetProcessById(pid))
-                                    visit(proc.ProcessName,(IVolume)control);
+                                    visit(Normalize(proc.ProcessName),(IVolume)control);
                             } catch(Exception) { /* A session or process can disappear during enumeration. */ }
                             finally {Release(control);}
                         }
@@ -101,11 +118,11 @@ namespace KBHub {
         // Vtable order follows mmdeviceapi.h, audiopolicy.h and audioclient.h.
         [ComImport,Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Enumerator {}
         [ComImport,Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        interface IDevices {void EnumAudioEndpoints(int flow,uint mask,out ICollection outputs);}
+        interface IDevices {void EnumAudioEndpoints(int flow,uint mask,out ICollection outputs);void Default(int flow,int role,out IDevice output);}
         [ComImport,Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface ICollection {void Count(out uint count);void Item(uint i,out IDevice output);}
         [ComImport,Guid("D666063F-1587-4E43-81F1-B948E807363F"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        interface IDevice {void Activate(ref Guid iid,uint context,IntPtr parameters,[MarshalAs(UnmanagedType.IUnknown)]out object obj);}
+        interface IDevice {void Activate(ref Guid iid,uint context,IntPtr parameters,[MarshalAs(UnmanagedType.IUnknown)]out object obj);void OpenStore();void Id([MarshalAs(UnmanagedType.LPWStr)]out string id);}
         [ComImport,Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface IManager {void SessionControl();void SimpleVolume();void Enumerate(out ISessions list);}
         [ComImport,Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

@@ -21,6 +21,19 @@ namespace KBHub {
         readonly ToolTip tips=new ToolTip {InitialDelay=400,ReshowDelay=80};
         Model shown;
         Tile cancel,audio;
+        bool protect;
+        readonly System.Windows.Forms.Timer resultTimer=new System.Windows.Forms.Timer {Interval=2200};
+        void AudioResult(string app,string level) {
+            if(!IsHandleCreated || IsDisposed || Disposing) return;
+            try {
+                BeginInvoke((Action)(()=>{
+                    if(!Visible || board.Choosing || WindowState==FormWindowState.Minimized) return;
+                    hint.Text=app+"   "+level;
+                    hint.Visible=true;
+                    resultTimer.Stop();resultTimer.Start();
+                }));
+            } catch(InvalidOperationException) { /* Closed while a volume request completed. */ }
+        }
         Tile toggle,devices,profileMenu,up,down,edit,reset,tracks,scroll;
         Profile Current;
         readonly Tile[] mods=new Tile[4];
@@ -189,6 +202,15 @@ namespace KBHub {
             },"add");
             string selected;
             Current.AudioApps.TryGetValue(Slot(source==0?175:source),out selected);
+            if(source==0 && Current.AudioApps.Count>0) {
+                if(selected!=null) m.Add("Test "+selected+" −2%",()=>Audio.Queue(selected,-1),"vol");
+                m.Add("Protect master volume",()=>{
+                    if(!protect && MessageBox.Show(this,
+                        "Restore small master-volume changes that coincide with app roller turns? A different volume control used at the same instant could also be affected. This lasts until you exit KBHub.",
+                        "Master volume",MessageBoxButtons.OKCancel,MessageBoxIcon.Question)!=DialogResult.OK) return;
+                    protect=!protect;UpdateState();
+                },"layers",protect);
+            }
             var saved=Current.AudioApps.Values.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             foreach(string app in saved) m.Add(app,()=>apply(app),"vol",Audio.Matches(app,selected));
             m.Open();
@@ -330,7 +352,9 @@ namespace KBHub {
                     MessageBox.Show(this,error+". Remapping paused.","KBHub");
                 }));
             };
-            FormClosed+=(s,e)=>{engine.Dispose();tips.Dispose();};
+            resultTimer.Tick+=(s,e)=>{resultTimer.Stop();if(!board.Choosing) hint.Hide();};
+            Shown+=(s,e)=>Audio.Feedback+=AudioResult;
+            FormClosed+=(s,e)=>{Audio.Feedback-=AudioResult;resultTimer.Dispose();engine.Dispose();tips.Dispose();};
         }
         void ShowModel(Model m) {
             shown=m;
@@ -414,6 +438,7 @@ namespace KBHub {
         }
         void UpdateState() {
             engine.AudioApps=Current.AudioApps; engine.Map=Current.Bindings; engine.Macros=Current.Macros;
+            Audio.Protect(protect && engine.Active && Current.AudioApps.Count!=0);
             toggle.Selected=engine.Active;
             toggle.Invalidate();
         }

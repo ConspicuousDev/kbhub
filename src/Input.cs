@@ -158,11 +158,19 @@ namespace KBHub {
                 else return true;
                 if(up) return true;
             }
+            // Rollers can deliver another down before the previous up. Resolve
+            // each detent against the current modifiers, not the prior action.
+            if(!up && (key==174 || key==175) && held.TryGetValue(key,out target)) {
+                held.Remove(key);
+                if(!held.ContainsValue(target)) send(target,true);
+            }
             if(!held.TryGetValue(key,out target)) {
                 if(up) return false;
                 int mask=Mask&~Combo.Bit(key);
                 bool exact=mask!=0 && Map.TryGetValue(Combo.Slot(key,mask),out target);
                 if(!exact && !Map.TryGetValue(key,out target)) return false;
+                if(Active && (key==174 || key==175))
+                    Audio.Turn(Audio.IsVolume(target)?(target==Audio.Raise?1:-1):0);
                 if(Audio.IsVolume(target)) {
                     string app;
                     if(AudioApps.TryGetValue(exact?Combo.Slot(key,mask):key,out app))
@@ -183,6 +191,7 @@ namespace KBHub {
             return true;
         }
         public void Dispose() {
+            if(Active) Audio.Protect(false);
             Cancel();
             if(timer!=null) { timer.Dispose(); timer=null; }
             tapped.Clear();
