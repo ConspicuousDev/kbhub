@@ -41,8 +41,9 @@ namespace KBHub {
                     x+=w;
                 }
             };
-            if(model.Rapid) row(0,0,"-1/Game/5/3 -2/Light/5/3");
-            row(11.25f,0,"177/Prev/4/3 179/Play/4/3 176/Next/4/3 173/Mute/4/3 174/Vol_−/6/3 175/Vol_+/6/3");
+            if(model.Rapid) row(4.05f,0,"-1/Game/4/3 -2/Light/4/3");
+            row(11.05f,0,"177/Prev/4/3 179/Play/4/3 176/Next/4/3 173/Mute/4/3");
+            row(15.5f,0,"174/Vol_−/5/3 175/Vol_+/5/3");
             row(0,1,"27/Esc");
             for(int i=0;i<12;i++) row(2+i+i/4*.5f,1,(112+i)+"/F"+(i+1));
             row(15.25f,1,"44/PrtSc 145/Scroll 19/Pause");
@@ -68,6 +69,7 @@ namespace KBHub {
         }
         public static readonly Dictionary<int,Cap> Keys = Build(Model.Generic)
             .ToDictionary(k=>k.Code);
-        public static string Name(int code) { return code==0 ? "Disabled" : Keys[code].Label; }
+        public static string Name(int code) { return code==0 ? "Disabled" : code==Remapper.ScrollUp ? "Scroll up" :
+            code==Remapper.ScrollDown ? "Scroll down" : Keys[code].Label; }
     }
 }

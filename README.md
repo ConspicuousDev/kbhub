@@ -6,12 +6,26 @@ A small Windows keyboard editor with manual profiles. It opens directly on the k
 
 With .NET Framework 4.8 installed, run `build.cmd` in the repository root. It uses the framework C# compiler and runs the tests. Open `bin\KBHub.exe`. No installer or package restore is needed.
 
-1. Pick a profile or create one with **New**. Remaps start paused. Switching profiles pauses them too.
-2. Click the source key. Right-click the destination on the board, or select a destination from the list and click **Assign**. **Disabled** suppresses a key. **Reset key** restores its normal behavior.
+1. Open the profile menu at the top to switch, create, import, export or delete profiles. Remaps start paused. Switching profiles pauses them too.
+2. Click the source key. Right-click the destination on the board, or click **Choose on keyboard** and select a destination. Escape cancels. The sidebar action menu includes media controls, scrolling and **Disable**. **Reset key** restores its normal behavior.
 3. Click **Enable remaps**. Minimize to keep them active. Pause or exit to restore normal input. Use the mouse if you accidentally disable a necessary key.
 4. Edits save immediately in `%LOCALAPPDATA%\KBHub\Profiles`. **Export** writes one portable JSON file. **Import** validates it and creates a separate copy. Review imported assignments before enabling them.
 
-For a wheel test, map **Vol +** to **Next** and **Vol −** to **Prev**. Enable remaps and turn the roller one step while a playlist is open. Check whether the track changes and the system volume stays put. Pause to compare. This requires the wheel to generate standard Windows volume key events.
+## Roller test
+
+Click the roller at the top right of the preview. Each direction has its own menu. **Skip tracks** assigns Next and Previous together. **Scroll** sends one vertical mouse wheel step per volume key press. **Reset both directions** restores normal volume behavior.
+
+Choose Skip tracks, enable remaps and turn the roller slowly with a playlist playing. Keep KBHub focused for diagnostics. Check that only the track changes and read **Wheel input**.
+
+| Indicator | Meaning |
+| --- | --- |
+| Up or Down · Mapped | Windows accepted the replacement event or the original action was disabled. This does not confirm the receiving app acted on it. |
+| Default | A volume key arrived without a mapping. |
+| Send failed | Windows rejected the replacement. The original event passes through. |
+| Media report only / Volume command only | A consumer HID report or volume command arrived without a matching key event in the sample. Reports can come from other devices. These signals are diagnostic only. |
+| Turn the roller to test | No recognized signal yet. |
+
+When using Scroll, move the pointer over a scrollable document. KBHub itself has no scrolling workspace. Older builds cannot load profiles containing scroll actions. Export a backup before trying them if you plan to downgrade.
 
 ## Hardware coverage
 
@@ -22,7 +36,7 @@ For a wheel test, map **Vol +** to **Next** and **Vol −** to **Prev**. Enable 
 
 KBHub checks the [Logitech USB ID](https://support.logi.com/hc/en-us/articles/23628794895383-Specification-PRO-X-TKL-RAPID) at launch. Reopen after connecting a keyboard or choose a layout manually. The layout selector changes the drawing only. **Mappings apply to all keyboards**, including other devices that generate the same media keys. Bindings outside the visible layout remain active. Choose the generic layout to review numpad mappings.
 
-This first build uses Windows virtual keys. Non-US punctuation, Num Lock, reserved shortcuts, elevated apps, raw-input games and simultaneous presses of a physical key and its remapped equivalent can behave differently. KBHub ignores injected input, never records keystrokes and installs its keyboard hook only while enabled. If input stops being remapped, pause and enable again.
+This build uses Windows virtual keys. Non-US punctuation, Num Lock, reserved shortcuts, elevated apps, raw-input games and simultaneous presses of a physical key and its remapped equivalent can behave differently. KBHub ignores its own output and injected non-volume keys. Driver-generated volume keys can be mapped. The hook runs only while enabled. Diagnostics use in-memory counters and never save input history. If input stops being remapped, pause and enable again.
 
 No device writes are implemented. Use the keyboard controls or G HUB for actuation and Rapid Trigger. Live analog travel, RGB control and onboard profile editing remain unverified.
 

@@ -18,7 +18,14 @@ namespace KBHub {
             [FieldOffset(0)] public int Type;
             [FieldOffset(8)] public ushort Key;
             [FieldOffset(12)] public int Flags;
+            [FieldOffset(16)] public int MouseData;
+            [FieldOffset(20)] public int MouseFlags;
+            [FieldOffset(24)] public long Tag;
         }
+        internal const long OwnTag=0x4B424855;
+        internal const int ScrollUp=1001, ScrollDown=1002;
+        public int Turns, LastKey;
+        public string LastResult;
         readonly Callback callback;
         IntPtr handle;
         readonly Dictionary<int,int> held=new Dictionary<int,int>();
@@ -34,22 +41,39 @@ namespace KBHub {
         }
         static bool Emit(int target,bool up) {
             if(target==0) return true;
+            if(target==ScrollUp || target==ScrollDown) {
+                if(up) return true;
+                var wheel=new Input {MouseData=target==ScrollUp ? 120 : -120,MouseFlags=0x0800};
+                return SendInput(1,ref wheel,40)==1;
+            }
             bool ext=(target>=33 && target<=46) || (target>=91 && target<=93) ||
                 target==111 || target==144 || target==163 || target==165 || target>=173 && target<=179 || target==269;
-            var input=new Input {Type=1,Key=(ushort)(target&255),Flags=(ext?1:0)|(up?2:0)};
+            var input=new Input {Type=1,Tag=OwnTag,Key=(ushort)(target&255),Flags=(ext?1:0)|(up?2:0)};
             return SendInput(1,ref input,40)==1;
         }
         IntPtr Hook(int n,IntPtr msg,IntPtr data) {
             if(n>=0) {
                 int flags=Marshal.ReadInt32(data,8);
-                if((flags&16)==0) {
-                    int key=Marshal.ReadInt32(data);
-                    if(key==13 && (flags&1)!=0) key=269;
-                    bool up=(flags&128)!=0;
-                    if(Route(key,up)) return new IntPtr(1);
-                }
+                if(Process(Marshal.ReadInt32(data),flags,Marshal.ReadInt64(data,16)))
+                    return new IntPtr(1);
             }
             return CallNextHookEx(handle,n,msg,data);
+        }
+        internal bool Process(int key,int flags,long tag) {
+            bool wheel=key==174 || key==175;
+            // Some media drivers synthesize volume keys. Ignore our own output and
+            // keep other injected keyboard input out of the remapping path.
+            if(tag==OwnTag || (!wheel && (flags&16)!=0)) return false;
+            if(key==13 && (flags&1)!=0) key=269;
+            bool up=(flags&128)!=0;
+            bool handled=Route(key,up);
+            if(wheel && !up) {
+                LastKey=key;
+                Turns++;
+                LastResult=handled ? "Mapped" : Map.ContainsKey(key) ? "Send failed" : "Default";
+                if((flags&16)!=0) LastResult+=" (driver)";
+            }
+            return handled;
         }
         // Keep the original destination until release, even when the user edits a held key.
         internal bool Route(int key,bool up) {

@@ -26,6 +26,21 @@ static class Tests {
             Assert(r.Route(175,false));
         }
         Assert(events=="176+176-177+177-");
+        events="";
+        using(var r=new Remapper((key,up)=>{ events+=key+(up?"-":"+"); return true; })) {
+            r.Map[175]=176;
+            r.Map[174]=Remapper.ScrollDown;
+            Assert(!r.Process(175,16,Remapper.OwnTag));
+            Assert(!r.Process(65,16,0));
+            Assert(r.Process(175,16,0) && r.Process(175,144,0));
+            Assert(r.Process(174,1,0) && r.Process(174,129,0));
+            Assert(r.Turns==2 && r.LastKey==174 && r.LastResult=="Mapped");
+            Assert(events=="176+176-1002+1002-");
+        }
+        using(var r=new Remapper((key,up)=>false)) {
+            r.Map[175]=176;
+            Assert(!r.Process(175,0,0) && r.LastResult=="Send failed");
+        }
         CheckLayout(Logitech.Rapid,95);
         CheckLayout(Model.Generic,110);
         string dir=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString())).FullName;
@@ -40,6 +55,11 @@ static class Tests {
             Assert(!Profile.Read(p.FilePath).Bindings.ContainsKey(175));
             var copy=Profile.Read(backup);
             Assert(copy.Name==p.Name && copy.Bindings[175]==176 && copy.Bindings[20]==0 && copy.FilePath==null);
+            p.AssignMany(new System.Collections.Generic.Dictionary<int,int> {
+                {174,Remapper.ScrollDown},{175,Remapper.ScrollUp}
+            });
+            var scroll=Profile.Read(p.FilePath);
+            Assert(scroll.Bindings[174]==Remapper.ScrollDown && scroll.Bindings[175]==Remapper.ScrollUp);
             try { p.Assign(99,999); throw new Exception("Accepted invalid binding"); }
             catch(InvalidDataException) { Assert(!p.Bindings.ContainsKey(99)); }
             File.WriteAllText(backup,"{\"Name\":\"Invalid\",\"Version\":2,\"Bindings\":[]}");
