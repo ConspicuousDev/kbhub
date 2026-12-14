@@ -31,9 +31,10 @@ namespace KBHub {
     static class Layouts {
         public static List<Cap> Build(Model model) {
             var caps = new List<Cap>();
+            // Force the char[] overload available on Windows .NET Framework 4.8.
             Action<float,float,string> row = (x,y,s) => {
-                foreach(string token in s.Split(' ')) {
-                    var a=token.Split('/');
+                foreach(string token in s.Split(new[] { ' ' })) {
+                    var a=token.Split(new[] { '/' });
                     float w=a.Length>2 ? int.Parse(a[2])/4f : 1;
                     float h=a.Length>3 ? int.Parse(a[3])/4f : 1;
                     caps.Add(new Cap(int.Parse(a[0]), a[1].Replace('_',' '), x,y,w,h));

@@ -24,7 +24,9 @@ namespace KBHub {
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 try { Application.Run(new MainWindow(Devices.Detect())); }
-                catch(Exception ex) { MessageBox.Show(ex.Message,"KBHub"); }
+                catch(Exception ex) {
+                    MessageBox.Show(ex.ToString(),"KBHub startup error",MessageBoxButtons.OK,MessageBoxIcon.Error);
+                }
                 finally { mutex.ReleaseMutex(); }
             }
         }
