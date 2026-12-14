@@ -6,133 +6,125 @@ using System.Collections.Generic;
 using System.Windows.Forms;
 
 namespace KBHub {
-    static class UI {
-        public static readonly Color Bg=Color.FromArgb(12,14,18), Panel=Color.FromArgb(25,28,34),
-            Field=Color.FromArgb(38,42,50), Edge=Color.FromArgb(57,62,72), Text=Color.FromArgb(240,243,250),
-            Sub=Color.FromArgb(165,175,193), Blue=Color.FromArgb(92,194,255), On=Color.FromArgb(23,68,99);
-        public static Font Font(float size,bool bold=false) {
-            return new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
-        }
-        public static GraphicsPath Box(float x,float y,float w,float h,float r) {
-            var p=new GraphicsPath();
-            float d=r*2;
-            p.AddArc(x,y,d,d,180,90); p.AddArc(x+w-d,y,d,d,270,90);
-            p.AddArc(x+w-d,y+h-d,d,d,0,90); p.AddArc(x,y+h-d,d,d,90,90);
-            p.CloseFigure();
-            return p;
-        }
-        public static void Round(Graphics g,float x,float y,float w,float h,float r,Color color,Color border) {
-            using(var p=Box(x,y,w,h,r))
-            using(var b=new SolidBrush(color)) {
-                g.FillPath(b,p);
-                if(!border.IsEmpty) using(var pen=new Pen(border)) g.DrawPath(pen,p);
-            }
-        }
-        public static void Glyph(Graphics g,string kind,float x,float y,Color color) {
-            var state=g.Save();
-            g.TranslateTransform(x,y);
-            g.SmoothingMode=SmoothingMode.AntiAlias;
-            using(var p=new Pen(color,1.65f){StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round})
-            using(var b=new SolidBrush(color)) {
-                Action<int,int,int,int> l=(a,c,d,e)=>g.DrawLine(p,a,c,d,e);
-                switch(kind) {
-                    case "more":for(int i=2;i<=16;i+=7)g.FillEllipse(b,i,8,3.5f,3.5f);break;
-                    case "down": l(5,8,10,13);l(10,13,15,8);break;
-                    case "up": l(5,12,10,7);l(10,7,15,12);break;
-                    case "tick":l(3,10,8,15);l(8,15,17,5);break;
-                    case "add":l(3,10,17,10);l(10,3,10,17);break;
-                    case "close":l(5,5,15,15);l(5,15,15,5);break;
-                    case "off":g.DrawEllipse(p,2,2,16,16);l(5,15,15,5);break;
-                    case "search":g.DrawEllipse(p,2,2,12,12);l(13,13,18,18);break;
-                    case "reset":g.DrawArc(p,3,3,14,14,205,295);l(2,2,2,8);l(2,8,8,8);break;
-                    case "macro":g.DrawEllipse(p,1,1,6,6);g.DrawEllipse(p,13,13,6,6);l(7,4,16,4);l(16,4,4,16);l(4,16,13,16);break;
-                    case "profile":case "layers":g.DrawPolygon(p,new[]{new Point(1,6),new Point(10,2),new Point(19,6),new Point(10,10)});
-                        for(int i=10;i<=14;i+=4){l(2,i,10,i+4);l(10,i+4,18,i);}break;
-                    case "scroll":l(10,2,10,18);l(6,6,10,2);l(10,2,14,6);l(6,14,10,18);l(10,18,14,14);break;
-                    case "play":case "next":case "prev":
-                        if(kind=="prev"){ g.TranslateTransform(20,0);g.ScaleTransform(-1,1); }
-                        g.FillPolygon(b,new[]{new Point(3,3),new Point(13,10),new Point(3,17)});
-                        l(16,4,16,16); if(kind=="play")l(19,4,19,16);break;
-                    case "vol":case "mute":g.FillPolygon(b,new[]{new Point(1,7),new Point(5,7),new Point(10,3),new Point(10,17),new Point(5,13),new Point(1,13)});
-                        if(kind=="mute"){l(13,8,18,13);l(13,13,18,8);}else{g.DrawArc(p,8,5,7,10,-60,120);g.DrawArc(p,8,2,11,16,-58,116);}break;
-                    case "clock":g.DrawEllipse(p,2,2,16,16);l(10,5,10,10);l(10,10,14,12);break;
-                    case "delete":l(3,5,17,5);l(7,2,13,2);l(5,6,6,18);l(6,18,14,18);l(14,18,15,6);l(10,9,10,14);break;
-                    case "edit":l(3,13,14,2);l(14,2,18,6);l(18,6,7,17);l(7,17,2,18);l(2,18,3,13);l(12,5,15,8);break;
-                    case "import":case "export":l(2,14,2,18);l(2,18,18,18);l(18,18,18,14);l(10,2,10,13);int a=kind=="import"?13:2;l(5,8,10,a);l(15,8,10,a);break;
-                    case "wheel":Round(g,1,4,18,12,3,Color.Transparent,color);for(int i=5;i<=15;i+=3)l(i,7,i,13);break;
-                    case "keyboard":Round(g,1,4,18,13,2,Color.Transparent,color);for(int i=4;i<18;i+=4)for(int j=7;j<=10;j+=3)g.FillRectangle(b,i,j,1.8f,1.6f);l(6,14,14,14);break;
-                }
-            }
-            g.Restore(state);
-        }
-        public static string Icon(int key) {
-            switch(key) {
-                case Audio.Raise:case Audio.Lower:return "vol";case 0:return "off"; case 174:case 175:return "vol"; case 173:return "mute";
-                case 179:return "play"; case 176:return "next"; case 177:return "prev";
-                case 1001:case 1002:return "scroll"; default:return key<0?"macro":"keyboard";
-            }
-        }
-    }
-
+    // Button, chip, dropdown anchor and switch. All states ease between values.
     sealed class Tile : Button {
         public string IconName;
-        public bool Drop,Switch,Selected;
-        public Color Outline;
-        public bool MenuOpen;
+        public bool Drop,Switch,Ghost,Primary,Danger;
+        // Canvas overrides the surrounding colour when the tile sits on a painted card.
+        public Color Outline,Canvas;
+        public float TextSize=14;
+        public bool Heavy=true;
         internal bool SuppressClick;
-        bool hot,pressed;
-        float hover;
-        Timer fade;
-        void Animate() {
-            if(fade==null) {
-                fade=new Timer {Interval=15};
-                fade.Tick+=(sender,args)=>{
-                    hover=Math.Max(0,Math.Min(1,hover+(hot?0.24f:-0.18f)));
-                    if(hover==0 || hover==1) fade.Stop();
-                    Invalidate();
-                };
+        bool hot,pressed,selected,menu,busy;
+        float hover,sel,open;
+        readonly object hoverKey=new object(),selKey=new object(),openKey=new object();
+        Timer spin;
+        public bool Selected {
+            get { return selected; }
+            set {
+                if(selected==value) return;
+                selected=value;
+                float from=sel,to=value?1:0;
+                Anim.Start(selKey,Switch?170:130,t=>{sel=from+(to-from)*t;Invalidate();});
             }
-            fade.Start();
         }
-        protected override void Dispose(bool disposing) {
-            if(disposing && fade!=null) fade.Dispose();
-            base.Dispose(disposing);
+        public bool MenuOpen {
+            get { return menu; }
+            set {
+                if(menu==value) return;
+                menu=value;
+                float from=open,to=value?1:0;
+                Anim.Start(openKey,150,t=>{open=from+(to-from)*t;Invalidate();});
+            }
+        }
+        // Replaces the icon with a progress ring while background work runs.
+        public bool Busy {
+            get { return busy; }
+            set {
+                if(busy==value) return;
+                busy=value;
+                if(value) {
+                    if(spin==null) { spin=new Timer {Interval=30}; spin.Tick+=(s,e)=>Invalidate(); }
+                    spin.Start();
+                } else if(spin!=null) spin.Stop();
+                Invalidate();
+            }
         }
         public Tile() {
-            FlatStyle=FlatStyle.Flat; UseMnemonic=false; DoubleBuffered=true;
-            ForeColor=UI.Text; BackColor=UI.Field; Font=UI.Font(14,true); Cursor=Cursors.Hand;
+            SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer,true);
+            FlatStyle=FlatStyle.Flat; FlatAppearance.BorderSize=0; UseMnemonic=false;
+            ForeColor=UI.Text; BackColor=UI.Field; Cursor=Cursors.Hand;
         }
-        protected override void OnMouseEnter(EventArgs e) {hot=true;Animate();base.OnMouseEnter(e);}
-        protected override void OnMouseLeave(EventArgs e) {hot=false;pressed=false;Animate();base.OnMouseLeave(e);}
+        protected override void Dispose(bool disposing) {
+            if(disposing) {
+                Anim.Stop(hoverKey);Anim.Stop(selKey);Anim.Stop(openKey);
+                if(spin!=null) spin.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+        void Heat(bool on) {
+            hot=on;
+            float from=hover,to=on?1:0;
+            Anim.Start(hoverKey,on?90:160,t=>{hover=from+(to-from)*t;Invalidate();});
+        }
+        protected override void OnMouseEnter(EventArgs e) {Heat(true);base.OnMouseEnter(e);}
+        protected override void OnMouseLeave(EventArgs e) {pressed=false;Heat(false);base.OnMouseLeave(e);}
         protected override void OnMouseDown(MouseEventArgs e) {pressed=true;Invalidate();base.OnMouseDown(e);}
         protected override void OnMouseUp(MouseEventArgs e) {pressed=false;Invalidate();base.OnMouseUp(e);SuppressClick=false;}
         protected override void OnClick(EventArgs e) {if(!SuppressClick) base.OnClick(e); SuppressClick=false;}
+        protected override void OnTextChanged(EventArgs e) {base.OnTextChanged(e);Invalidate();}
+        protected override void OnEnabledChanged(EventArgs e) {base.OnEnabledChanged(e);Invalidate();}
         protected override void OnPaint(PaintEventArgs e) {
             var g=e.Graphics;
-            g.Clear(Parent==null?UI.Panel:Parent.BackColor);
-            g.SmoothingMode=SmoothingMode.AntiAlias;
-            Color fg=Enabled?ForeColor:Color.FromArgb(102,110,124);
-            Color fill=Selected&&!Switch?UI.On:BackColor;
-            if(Enabled && (hover>0||MenuOpen)) {
-                int light=MenuOpen ? 19 : (int)(hover*17);
-                fill=Color.FromArgb(Math.Min(255,fill.R+light),Math.Min(255,fill.G+light),Math.Min(255,fill.B+light));
+            Color back=!Canvas.IsEmpty?Canvas:Parent==null?UI.Panel:Parent.BackColor;
+            g.Clear(back);
+            UI.Begin(g);
+            float w=Width/UI.S,h=Height/UI.S;
+            bool chip=!Switch;
+            Color fg=Primary?UI.Ink:Danger?UI.Red:ForeColor;
+            Color fill=Primary?UI.Blue:Ghost?back:BackColor;
+            if(chip && !Primary) { fill=UI.Mix(fill,UI.On,sel); fg=UI.Mix(fg,UI.Blue,sel); }
+            if(Enabled) {
+                float lift=Math.Max(hover,open);
+                fill=Primary?UI.Mix(fill,Color.White,lift*.18f):UI.Lift(fill,(int)(lift*(Ghost?20:13)));
+                if(pressed) fill=UI.Mix(fill,Color.Black,.14f);
+            } else {
+                fg=UI.Mix(fg,back,.62f);
+                if(Primary) fill=UI.Mix(fill,back,.7f);
             }
-            if(pressed) fill=ControlPaint.Dark(fill,0.05f);
-            UI.Round(g,1,1,Width-3,Height-3,8,fill,MenuOpen||Focused&&ShowFocusCues?UI.Blue:Outline);
-            int x=8,end=Width-8;
+            Color border=Focused&&ShowFocusCues?UI.Blue:UI.Mix(Outline.IsEmpty?fill:Outline,UI.Blue,Math.Max(open,chip&&!Primary?sel*.85f:0));
+            UI.Round(g,.5f,.5f,w-1,h-1,8,fill,border);
+            float x=10,end=w-10;
             if(Switch) {
-                UI.Round(g,Width-54,Height/2-10,38,20,10,Selected?UI.Blue:UI.Edge,Color.Empty);
-                g.FillEllipse(Selected?Brushes.Black:Brushes.White,Width-(Selected?33:51),Height/2-7,14,14);
-                end-=50;
+                float tx=w-48,ty=h/2-10;
+                UI.Round(g,tx,ty,36,20,10,UI.Mix(UI.Edge,UI.Blue,Enabled?sel:sel*.4f),Color.Empty);
+                using(var b=new SolidBrush(UI.Mix(Color.FromArgb(226,231,240),UI.Ink,sel)))
+                    g.FillEllipse(b,tx+3+16*sel,ty+3,14,14);
+                end=tx-8;
             }
-            if(Drop) { UI.Glyph(g,MenuOpen?"up":"down",Width-31,(Height-20)/2,UI.Sub);end-=26; }
-            if(!String.IsNullOrEmpty(IconName)) {
-                UI.Glyph(g,IconName,Text==""?(Width-20)/2:12,(Height-20)/2,Selected&&!Switch?UI.Blue:fg);
-                x=40;
+            if(Drop) {
+                var state=g.Save();
+                g.TranslateTransform(w-21,h/2);
+                g.RotateTransform(180*open);
+                UI.Glyph(g,"down",-10,-10.5f,UI.Mix(UI.Sub,back,Enabled?0:.5f));
+                g.Restore(state);
+                end=w-34;
             }
-            if(Text!="") TextRenderer.DrawText(g,Text,Font,new Rectangle(x,0,end-x,Height),fg,
-                TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|
-                TextFormatFlags.NoPrefix|(Drop||IconName!=null?TextFormatFlags.Left:TextFormatFlags.HorizontalCenter));
+            bool bare=Text=="";
+            var font=UI.Font(TextSize,Heavy);
+            bool mark=busy || !String.IsNullOrEmpty(IconName);
+            // Plain buttons centre their icon and label as one group. Menus and switches align left.
+            bool centre=!Drop && !Switch;
+            float lead=11;
+            if(centre && mark && !bare) lead=Math.Max(11,(w-28-Math.Min(end-48,UI.Measure(g,Text,font)))/2);
+            if(busy) {
+                float cx=bare?w/2:lead+10,cy=h/2;
+                using(var p=new Pen(fg,1.8f){StartCap=LineCap.Round,EndCap=LineCap.Round})
+                    g.DrawArc(p,cx-7,cy-7,14,14,Environment.TickCount/2%360,270);
+            } else if(mark)
+                UI.Glyph(g,IconName,bare?(w-20)/2:lead,(h-20)/2,chip&&!Primary?UI.Mix(fg,UI.Blue,sel):fg);
+            if(mark) x=lead+27;
+            if(!bare) UI.Write(g,Text,font,fg,new RectangleF(x,0,end-x,h-1),centre&&!mark?1:0);
         }
         protected override bool ProcessCmdKey(ref Message msg,Keys keyData) {
             if(Drop && (keyData==Keys.Down || keyData==(Keys.Alt|Keys.Down))) {PerformClick();return true;}
@@ -140,11 +132,253 @@ namespace KBHub {
         }
     }
 
+    // Static text with an optional leading icon.
+    sealed class Note : Control {
+        public float TextSize=14;
+        public bool Heavy,Wrap;
+        public string IconName;
+        public int Align;
+        public Note() {
+            SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer,true);
+            SetStyle(ControlStyles.Selectable,false);
+            ForeColor=UI.Text;
+        }
+        protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Invalidate(); }
+        protected override void OnPaint(PaintEventArgs e) {
+            var g=e.Graphics;
+            g.Clear(Parent==null?UI.Bg:Parent.BackColor);
+            UI.Begin(g);
+            float x=0,w=Width/UI.S,h=Height/UI.S;
+            if(IconName!=null) { UI.Glyph(g,IconName,0,(h-16)/2,ForeColor,.8f); x=22; }
+            UI.Write(g,Text,UI.Font(TextSize,Heavy),ForeColor,new RectangleF(x,0,w-x,h),Align,Wrap);
+        }
+    }
+
+    // Rounded container. Children read its BackColor for their own corners.
+    class Card : Panel {
+        public readonly List<float> Rules=new List<float>();
+        public float Radius=12;
+        public Card() {
+            SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
+            BackColor=UI.Panel;
+        }
+        protected override void OnPaintBackground(PaintEventArgs e) { }
+        protected override void OnPaint(PaintEventArgs e) {
+            var g=e.Graphics;
+            g.Clear(Parent==null?UI.Bg:Parent.BackColor);
+            UI.Begin(g);
+            float w=Width/UI.S,h=Height/UI.S;
+            UI.Round(g,.5f,.5f,w-1,h-1,Radius,BackColor,UI.Mix(BackColor,UI.Edge,.55f));
+            using(var p=new Pen(UI.Mix(BackColor,UI.Edge,.7f))) foreach(float y in Rules) g.DrawLine(p,20,y,w-20,y);
+            Decorate(g,w,h);
+        }
+        protected virtual void Decorate(Graphics g,float w,float h) { }
+    }
+
+    // Rounded text input with an animated focus edge.
+    sealed class Field : Control {
+        public readonly TextBox Box;
+        float focus;
+        public Field(float size=14,bool heavy=false) {
+            SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
+            BackColor=UI.Bg;
+            Box=new TextBox {BorderStyle=BorderStyle.None,BackColor=UI.Bg,ForeColor=UI.Text,Font=UI.Native(size,heavy)};
+            Controls.Add(Box);
+            Cursor=Cursors.IBeam;
+            EventHandler change=(s,e)=>{
+                float from=focus,to=Box.Focused?1:0;
+                Anim.Start(this,140,t=>{focus=from+(to-from)*t;Invalidate();});
+            };
+            Box.GotFocus+=change;Box.LostFocus+=change;
+        }
+        public override string Text { get { return Box.Text; } set { Box.Text=value; } }
+        protected override void OnGotFocus(EventArgs e) { Box.Focus(); }
+        protected override void OnMouseDown(MouseEventArgs e) { Box.Focus(); }
+        protected override void OnLayout(LayoutEventArgs e) {
+            Box.SetBounds(UI.Px(12),(Height-Box.Height)/2,Width-UI.Px(24),Box.Height);
+        }
+        protected override void Dispose(bool disposing) { if(disposing) Anim.Stop(this); base.Dispose(disposing); }
+        protected override void OnPaint(PaintEventArgs e) {
+            var g=e.Graphics;
+            g.Clear(Parent==null?UI.Panel:Parent.BackColor);
+            UI.Begin(g);
+            UI.Round(g,.5f,.5f,Width/UI.S-1,Height/UI.S-1,8,BackColor,UI.Mix(UI.Edge,UI.Blue,focus));
+        }
+    }
+
+    // Floating message. Slides up and blends in from the surface behind it.
+    sealed class Pill : Control {
+        public Func<Rectangle> Zone;
+        string icon;
+        Color tint;
+        Action cancel;
+        float shown;
+        bool hot;
+        readonly Timer life=new Timer();
+        public bool Open { get; private set; }
+        public Pill() {
+            SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer,true);
+            SetStyle(ControlStyles.Selectable,false);
+            Visible=false;
+            life.Tick+=(s,e)=>Dismiss();
+        }
+        public void Say(string text,string glyph,Color color,int ms=0,Action onCancel=null) {
+            Text=text;icon=glyph;tint=color;cancel=onCancel;
+            Cursor=cancel==null?Cursors.Default:Cursors.Hand;
+            AccessibleName=text;
+            life.Stop();
+            if(ms>0) { life.Interval=ms;life.Start(); }
+            Open=true;
+            Place();
+            Visible=true;BringToFront();
+            float from=shown;
+            Anim.Start(this,180,t=>{shown=from+(1-from)*t;Place();Invalidate();});
+        }
+        public void Dismiss() {
+            life.Stop();
+            if(!Open) return;
+            Open=false;
+            float from=shown;
+            Anim.Start(this,140,t=>{shown=from*(1-t);Place();Invalidate();},()=>{if(!Open) Visible=false;});
+        }
+        public void Place() {
+            if(Zone==null || Parent==null) return;
+            var zone=Zone();
+            int w=Math.Min(zone.Width-UI.Px(24),UI.Px(UI.Measure(Text,UI.Font(13.5f,true))+(icon==null?34:58)+(cancel==null?0:34)));
+            SetBounds(zone.Left+(zone.Width-w)/2,zone.Bottom-UI.Px(52)+UI.Px(10*(1-shown)),w,UI.Px(40));
+        }
+        protected override void OnMouseEnter(EventArgs e) { hot=true;Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { hot=false;Invalidate(); }
+        protected override void OnMouseUp(MouseEventArgs e) { if(cancel!=null && e.Button==MouseButtons.Left) cancel(); }
+        protected override void Dispose(bool disposing) { if(disposing) { Anim.Stop(this);life.Dispose(); } base.Dispose(disposing); }
+        protected override void OnPaint(PaintEventArgs e) {
+            var g=e.Graphics;
+            Color back=Parent==null?UI.Bg:Parent.BackColor;
+            g.Clear(back);
+            UI.Begin(g);
+            float w=Width/UI.S,h=Height/UI.S,x=16;
+            UI.Round(g,.5f,.5f,w-1,h-1,h/2,UI.Mix(back,UI.Lift(UI.Field,hot&&cancel!=null?8:0),shown),UI.Mix(back,UI.Edge,shown));
+            if(icon!=null) { UI.Glyph(g,icon,13,(h-20)/2,UI.Mix(back,tint,shown)); x=40; }
+            float end=w-(cancel==null?16:38);
+            UI.Write(g,Text,UI.Font(13.5f,true),UI.Mix(back,UI.Text,shown),new RectangleF(x,0,end-x,h-1));
+            if(cancel!=null) UI.Glyph(g,"close",w-31,(h-20)/2,UI.Mix(back,UI.Sub,shown),.9f);
+        }
+    }
+
+    // Owner-drawn list with eased scrolling, used for macros and macro steps.
+    sealed class Rows : Control {
+        public int Count,RowHeight=46,Hot=-1;
+        public bool Selectable=true;
+        public PointF HotPoint;
+        public Action<Graphics,int,RectangleF,bool,bool> Draw;
+        public Action<Graphics,float,float> Empty;
+        public Action<int,PointF,bool> Hit;
+        public event Action SelectedChanged,HotChanged;
+        int selected=-1;
+        float scroll;
+        bool drag;
+        public Rows() {
+            SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
+            SetStyle(ControlStyles.Selectable,true);
+            TabStop=true;BackColor=UI.Bg;
+        }
+        float View { get { return Height/UI.S; } }
+        float Limit { get { return Math.Max(0,Count*RowHeight-View); } }
+        public int Selected {
+            get { return selected; }
+            set {
+                selected=Math.Max(-1,Math.Min(Count-1,value));
+                if(selected>=0) {
+                    float top=selected*RowHeight;
+                    if(top<scroll) Glide(top); else if(top+RowHeight>scroll+View) Glide(top+RowHeight-View);
+                }
+                Invalidate();
+                if(SelectedChanged!=null) SelectedChanged();
+            }
+        }
+        public void Reload(int count) {
+            Count=count;
+            if(selected>=count) selected=count-1;
+            Anim.Stop(this);
+            scroll=Math.Min(scroll,Limit);
+            Invalidate();
+        }
+        void Glide(float to) {
+            to=Math.Max(0,Math.Min(Limit,to));
+            float from=scroll;
+            Anim.Start(this,150,t=>{scroll=from+(to-from)*t;Invalidate();});
+        }
+        float goal;
+        protected override void OnMouseWheel(MouseEventArgs e) {
+            if(!Anim.Running(this)) goal=scroll;
+            goal=Math.Max(0,Math.Min(Limit,goal-e.Delta/120f*RowHeight*1.5f));
+            Glide(goal);
+        }
+        void Track(MouseEventArgs e) {
+            float y=e.Y/UI.S+scroll;
+            int row=e.Y>=0 && y>=0 && y<Count*RowHeight?(int)(y/RowHeight):-1;
+            var point=new PointF(e.X/UI.S,y-row*RowHeight);
+            bool moved=row!=Hot;
+            Hot=row;HotPoint=point;
+            if(moved && HotChanged!=null) HotChanged();
+            Invalidate();
+        }
+        protected override void OnMouseMove(MouseEventArgs e) {
+            if(drag) {
+                float thumb=Math.Max(24,View*View/(Count*RowHeight));
+                Anim.Stop(this);
+                scroll=Math.Max(0,Math.Min(Limit,(e.Y/UI.S-thumb/2)/Math.Max(1,View-thumb)*Limit));
+                Invalidate();return;
+            }
+            Track(e);
+        }
+        protected override void OnMouseLeave(EventArgs e) { Hot=-1;if(HotChanged!=null) HotChanged();Invalidate(); }
+        protected override void OnMouseDown(MouseEventArgs e) {
+            Focus();
+            if(e.Button!=MouseButtons.Left) return;
+            if(Limit>0 && e.X>Width-UI.Px(12)) { drag=true;Capture=true;OnMouseMove(e);return; }
+            Track(e);
+            if(Hot<0) return;
+            if(Selectable && Hot!=selected) Selected=Hot;
+            if(Hit!=null) Hit(Hot,HotPoint,e.Clicks>1);
+        }
+        protected override void OnMouseUp(MouseEventArgs e) { if(drag) { drag=false;Capture=false; } }
+        protected override bool IsInputKey(Keys key) {
+            return key==Keys.Up || key==Keys.Down || key==Keys.Home || key==Keys.End || base.IsInputKey(key);
+        }
+        protected override void OnKeyDown(KeyEventArgs e) {
+            base.OnKeyDown(e);
+            if(!Selectable || Count==0) return;
+            if(e.KeyCode==Keys.Up) Selected=Math.Max(0,selected-1);
+            else if(e.KeyCode==Keys.Down) Selected=Math.Min(Count-1,selected+1);
+            else if(e.KeyCode==Keys.Home) Selected=0;
+            else if(e.KeyCode==Keys.End) Selected=Count-1;
+        }
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { Invalidate(); }
+        protected override void Dispose(bool disposing) { if(disposing) Anim.Stop(this); base.Dispose(disposing); }
+        protected override void OnPaint(PaintEventArgs e) {
+            var g=e.Graphics;
+            g.Clear(BackColor);
+            UI.Begin(g);
+            float w=Width/UI.S,h=View;
+            if(Count==0) { if(Empty!=null) Empty(g,w,h); return; }
+            scroll=Math.Min(scroll,Limit);
+            float inner=w-(Limit>0?12:0);
+            for(int i=Math.Max(0,(int)(scroll/RowHeight));i<Count && i*RowHeight-scroll<h;i++)
+                Draw(g,i,new RectangleF(0,i*RowHeight-scroll,inner,RowHeight),i==selected,i==Hot);
+            if(Limit>0) {
+                float thumb=Math.Max(24,h*h/(Count*RowHeight));
+                UI.Round(g,w-6,scroll/Limit*(h-thumb),4,thumb,2,drag?UI.Sub:UI.Edge,Color.Empty);
+            }
+        }
+    }
+
     // One selector for profiles, key actions, macro steps and saved combinations.
     sealed class Picker : Form {
         sealed class Option {
             public string Name,Icon,Group;
-            public bool Folder;
+            public bool Folder,Rule;
             public Action Run;
             public bool Checked;
         }
@@ -160,10 +394,15 @@ namespace KBHub {
         readonly Tile anchor;
         readonly TextBox filter;
         readonly Canvas list=new Canvas();
-        sealed class Canvas:Control { public Canvas(){DoubleBuffered=true;} }
+        sealed class Canvas:Control {
+            public Canvas() {
+                SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer,true);
+            }
+        }
         const int Row=36;
         int first,index,rows;
-        bool closing,drag;
+        bool closing,drag,rule;
+        int RowPx { get { return UI.Px(Row); } }
         void Seek(int y) {
             int thumb=Math.Max(8,rows*list.Height/visible.Count);
             int pos=(y-thumb/2)*(visible.Count-rows)/Math.Max(1,list.Height-thumb);
@@ -171,35 +410,43 @@ namespace KBHub {
         }
         readonly int preferred;
         public void Reload() { RefreshItems(); }
+        protected override CreateParams CreateParams {
+            get {
+                var cp=base.CreateParams;
+                if(UI.Windows && !UI.Win11) cp.ClassStyle|=0x20000;
+                return cp;
+            }
+        }
         public Picker(Tile button,bool search=true,int preferredRows=0) {
             preferred=preferredRows;
             anchor=button;
             FormBorderStyle=FormBorderStyle.None; ShowInTaskbar=false;
-            StartPosition=FormStartPosition.Manual; BackColor=UI.Field; Font=UI.Font(14);
+            StartPosition=FormStartPosition.Manual; BackColor=UI.Field;
             KeyPreview=true; DoubleBuffered=true;
             if(search) {
                 filter=new TextBox {BorderStyle=BorderStyle.None,BackColor=BackColor,ForeColor=UI.Text,
-                    Font=Font,Left=40,Top=14,AccessibleName="Search choices"};
+                    Font=UI.Native(14),Left=UI.Px(40),Top=UI.Px(13),AccessibleName="Search choices"};
                 Controls.Add(filter);
                 filter.TextChanged+=(s,e)=>RefreshItems();
             }
+            list.BackColor=BackColor;
             Controls.Add(list);
             list.Cursor=Cursors.Hand;
             list.Paint+=(s,e)=>DrawRows(e.Graphics);
             list.MouseMove+=(s,e)=>{
                 if(drag) {Seek(e.Y);return;}
-                if(e.X>list.Width-12 && visible.Count>rows) return;
-                int i=first+e.Y/Row;
+                if(e.X>list.Width-UI.Px(12) && visible.Count>rows) return;
+                int i=first+e.Y/RowPx;
                 if(i<visible.Count && index!=i){index=i;list.Invalidate();}
             };
             list.MouseDown+=(s,e)=>{
-                if(e.Button==MouseButtons.Left && visible.Count>rows && e.X>list.Width-12) {
+                if(e.Button==MouseButtons.Left && visible.Count>rows && e.X>list.Width-UI.Px(12)) {
                     drag=true;list.Capture=true;Seek(e.Y);
                 }
             };
             list.MouseUp+=(s,e)=>{
                 if(drag) {drag=false;list.Capture=false;return;}
-                if(e.Button==MouseButtons.Left && list.ClientRectangle.Contains(e.Location)) Commit(first+e.Y/Row);
+                if(e.Button==MouseButtons.Left && list.ClientRectangle.Contains(e.Location)) Commit(first+e.Y/RowPx);
             };
             MouseWheel+=(s,e)=>ScrollRows(-Math.Sign(e.Delta)*3);
             Deactivate+=(s,e)=>{
@@ -208,35 +455,48 @@ namespace KBHub {
                     anchor.SuppressClick=true;
                 Dismiss();
             };
-            FormClosed+=(s,e)=>{anchor.MenuOpen=false;anchor.Invalidate();};
+            FormClosed+=(s,e)=>{Anim.Stop(this);anchor.MenuOpen=false;};
         }
         public void Add(string name,Action run,string icon=null,bool check=false) {
-            items.Add(new Option {Name=name,Run=run,Icon=icon,Checked=check,Group=group});
+            items.Add(new Option {Name=name,Run=run,Icon=icon,Checked=check,Group=group,Rule=rule});
+            rule=false;
         }
+        // Draws a divider above the next option.
+        public void Rule() { rule=items.Count>0; }
         public void Open() {
             var point=anchor.PointToScreen(Point.Empty);
             var area=Screen.FromControl(anchor).WorkingArea;
-            int above=point.Y-area.Top-12,below=area.Bottom-point.Y-anchor.Height-12;
-            int header=filter==null?6:46;
-            rows=Math.Min(Math.Max(Math.Max(1,preferred),items.Count),Math.Min(9,Math.Max(1,(Math.Max(above,below)-header-8)/Row)));
-            ClientSize=new Size(Math.Max(284,anchor.Width),header+rows*Row+6);
-            list.Bounds=new Rectangle(5,header,Width-10,rows*Row);
-            if(filter!=null) filter.Width=Width-54;
+            int gap=UI.Px(6);
+            int above=point.Y-area.Top-gap*2,below=area.Bottom-point.Y-anchor.Height-gap*2;
+            int header=UI.Px(filter==null?6:46);
+            rows=Math.Min(Math.Max(Math.Max(1,preferred),items.Count+groups.Count),
+                Math.Min(9,Math.Max(1,(Math.Max(above,below)-header-UI.Px(8))/RowPx)));
+            ClientSize=new Size(Math.Max(UI.Px(264),anchor.Width),header+rows*RowPx+UI.Px(6));
+            list.Bounds=new Rectangle(UI.Px(5),header,Width-UI.Px(10),rows*RowPx);
+            if(filter!=null) filter.Width=Width-UI.Px(54);
             int x=Math.Max(area.Left+4,Math.Min(point.X,area.Right-Width-4));
-            int y=Height<=below?point.Y+anchor.Height+4:point.Y-Height-4;
-            Location=new Point(x,Math.Max(area.Top,y));
-            using(var shape=UI.Box(0,0,Width,Height,9)) Region=new Region(shape);
+            bool under=Height<=below;
+            int y=Math.Max(area.Top,under?point.Y+anchor.Height+gap:point.Y-Height-gap);
+            Location=new Point(x,y);
+            UI.Corners(this,9);
             RefreshItems();
-            anchor.MenuOpen=true;anchor.Invalidate();
+            anchor.MenuOpen=true;
+            bool fade=UI.Windows && UI.Motion && !Anim.Instant;
+            if(fade) Opacity=0;
             Show(anchor.FindForm());
             if(filter!=null) filter.Focus();
+            int slide=UI.Px(under?-8:8);
+            if(fade) Anim.Start(this,130,t=>{
+                if(IsDisposed || closing) return;
+                Opacity=t;Location=new Point(x,y+(int)(slide*(1-t)));
+            });
         }
         void RefreshItems() {
             string q=filter==null?"":filter.Text.Trim();
             if(groups.Count!=0 && q=="") {
                 visible=items.Where(i=>i.Group==current).ToList();
                 if(current==null) visible.AddRange(groups);
-                else visible.Insert(0,new Option {Name=current,Icon="up",Folder=true});
+                else visible.Insert(0,new Option {Name=current,Icon="back",Folder=true});
             } else visible=items.Where(i=>i.Name.IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0)
                 .OrderBy(i=>i.Name.Equals(q,StringComparison.OrdinalIgnoreCase)?0:
                     i.Name.StartsWith(q,StringComparison.OrdinalIgnoreCase)?1:2).ToList();
@@ -248,7 +508,14 @@ namespace KBHub {
             first=Math.Max(0,Math.Min(first+n,visible.Count-rows));
             index=Math.Max(first,Math.Min(index,first+rows-1));list.Invalidate();
         }
-        void Dismiss() {if(!closing) {closing=true; Close();}}
+        void Dismiss() {
+            if(closing) return;
+            closing=true;
+            anchor.MenuOpen=false;
+            if(!UI.Windows || !UI.Motion || Anim.Instant) { Close();return; }
+            double from=Opacity;
+            Anim.Start(this,90,t=>{if(!IsDisposed) Opacity=from*(1-t);},()=>{if(!IsDisposed) Close();});
+        }
         void Commit(int i) {
             if(i<0 || i>=visible.Count || closing) return;
             if(visible[i].Folder) {
@@ -259,9 +526,11 @@ namespace KBHub {
                 return;
             }
             var run=visible[i].Run;
+            var host=anchor.FindForm() as IHost;
             Dismiss();
             if(!anchor.IsDisposed) anchor.BeginInvoke((Action)(()=>{
-                try {run();} catch(Exception ex) {MessageBox.Show(anchor.FindForm(),ex.Message,"KBHub");}
+                try {run();}
+                catch(Exception ex) { if(host!=null) host.Fail(ex.Message); else throw; }
             }));
         }
         protected override bool ProcessCmdKey(ref Message msg,Keys key) {
@@ -278,39 +547,38 @@ namespace KBHub {
         }
         protected override void OnPaint(PaintEventArgs e) {
             base.OnPaint(e);
-            var g=e.Graphics;
+            var g=UI.Begin(e.Graphics);
+            float w=Width/UI.S,h=Height/UI.S;
             if(filter!=null) {
                 UI.Glyph(g,"search",12,12,UI.Sub);
-                using(var p=new Pen(UI.Edge)) g.DrawLine(p,10,42,Width-10,42);
+                using(var p=new Pen(UI.Edge)) g.DrawLine(p,10,42.5f,w-10,42.5f);
             }
-            using(var pen=new Pen(UI.Edge))
-            using(var shape=UI.Box(0,0,Width-1,Height-1,9))g.DrawPath(pen,shape);
+            UI.Round(g,.5f,.5f,w-1,h-1,UI.Win11?UI.SystemRadius:9,Color.Empty,UI.Edge);
         }
         void DrawRows(Graphics g) {
-            g.SmoothingMode=SmoothingMode.AntiAlias;
-            if(visible.Count==0) TextRenderer.DrawText(g,"No matches",Font,new Point(12,9),UI.Sub);
+            g.Clear(BackColor);
+            UI.Begin(g);
+            float width=list.Width/UI.S;
+            if(visible.Count==0) UI.Write(g,"No matches",UI.Font(14),UI.Sub,new RectangleF(10,0,width-20,Row));
             for(int i=first;i<Math.Min(first+rows,visible.Count);i++) {
-                int y=(i-first)*Row;
+                float y=(i-first)*Row;
                 var item=visible[i];
-                if(i==index) UI.Round(g,1,y+1,list.Width-5,Row-2,6,UI.On,Color.Empty);
-                Color ink=item.Folder&&current!=null?UI.Blue:item.Checked?UI.Blue:UI.Text;
-                int x=item.Icon==null?11:39;
-                if(item.Icon!=null) UI.Glyph(g,item.Icon,9,y+8,ink);
-                if(item.Folder && current==null) {
-                    using(var pen=new Pen(UI.Sub,1.6f)) {
-                        int right=list.Width-18;
-                        g.DrawLine(pen,right-4,y+13,right+1,y+18);
-                        g.DrawLine(pen,right+1,y+18,right-4,y+23);
-                    }
-                }
-                if(item.Checked) UI.Glyph(g,"tick",list.Width-30,y+8,UI.Blue);
-                TextRenderer.DrawText(g,item.Name,Font,new Rectangle(x,y,list.Width-x-32,Row),ink,
-                    TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter);
+                if(item.Rule && i>first) using(var p=new Pen(UI.Edge)) g.DrawLine(p,8,y,width-8,y);
+                if(i==index) UI.Round(g,1,y+2,width-(visible.Count>rows?8:2),Row-4,6,UI.Lift(UI.Field,16),Color.Empty);
+                bool back=item.Folder&&current!=null;
+                Color ink=back?UI.Sub:item.Checked?UI.Blue:UI.Text;
+                float x=item.Icon==null?12:40;
+                if(item.Icon!=null) UI.Glyph(g,item.Icon,10,y+8,back?UI.Sub:item.Checked?UI.Blue:UI.Sub);
+                if(item.Folder && current==null) UI.Glyph(g,"chevron",width-30,y+8,UI.Faint);
+                if(item.Checked) UI.Glyph(g,"tick",width-32,y+8,UI.Blue);
+                UI.Write(g,item.Name,UI.Font(14,back),ink,new RectangleF(x,y,width-x-34,Row-1));
             }
-            if(visible.Count>rows) using(var b=new SolidBrush(UI.Sub)) {
-                int thumb=Math.Max(8,rows*list.Height/visible.Count);
-                g.FillRectangle(b,list.Width-4,first*(list.Height-thumb)/(visible.Count-rows),4,thumb);
+            if(visible.Count>rows) {
+                float h=list.Height/UI.S,thumb=Math.Max(8,rows*h/visible.Count);
+                UI.Round(g,width-5,first*(h-thumb)/(visible.Count-rows),4,thumb,2,UI.Edge,Color.Empty);
             }
         }
     }
+    // Windows that can surface an error without a system message box.
+    interface IHost { void Fail(string message); }
 }

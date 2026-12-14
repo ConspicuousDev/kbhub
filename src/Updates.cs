@@ -6,8 +6,6 @@ using System.Security.Cryptography;
 using System.Diagnostics;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
-using System.Threading.Tasks;
-using System.Windows.Forms;
 
 namespace KBHub {
     static class Updates {
@@ -99,43 +97,6 @@ namespace KBHub {
                     CopyVerified(stream,output,r.Setup);
                 return file;
             } catch { if(File.Exists(file)) File.Delete(file); throw; }
-        }
-    }
-
-    sealed partial class MainWindow {
-        bool updating;
-        async void CheckUpdates() {
-            if(updating) return;
-            updating=true;options.Enabled=false;
-            try {
-                var release=await Task.Run(Updates.Latest);
-                if(IsDisposed || quitting) return;
-                ShowEditor();
-                if(release==null) {
-                    MessageBox.Show(this,"KBHub "+Updates.VersionName+" is up to date.","Updates");return;
-                }
-                if(MessageBox.Show(this,"Download KBHub "+release.Tag+" from GitHub?","Update available",
-                    MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK) return;
-                var file=await Task.Run(()=>Updates.Download(release));
-                if(IsDisposed || quitting) return;
-                ShowEditor();
-                if(MessageBox.Show(this,"Installer verified. Close KBHub and start setup? Your profiles will be kept.",
-                    "KBHub "+release.Tag,MessageBoxButtons.OKCancel,MessageBoxIcon.Question)==DialogResult.OK) {
-                    Process.Start(new ProcessStartInfo(file){UseShellExecute=true});
-                    Quit();
-                } else File.Delete(file);
-            } catch(Exception ex) {
-                if(IsDisposed || quitting) return;
-                var web=ex as WebException;
-                var response=web==null?null:web.Response as HttpWebResponse;
-                string msg=response!=null && response.StatusCode==HttpStatusCode.NotFound
-                    ?"No public release was found. The repository may still be private." : ex.Message;
-                if(response!=null) response.Close();
-                ShowEditor();
-                MessageBox.Show(this,msg,"Could not update KBHub",MessageBoxButtons.OK,MessageBoxIcon.Information);
-            } finally {
-                updating=false;if(!IsDisposed) options.Enabled=true;
-            }
         }
     }
 }

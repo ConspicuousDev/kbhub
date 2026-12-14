@@ -25,26 +25,32 @@ static class Editor {
     }
     [STAThread]
     static void Main() {
+        // Transitions finish immediately so each step can be checked as soon as it runs.
+        Anim.Instant=true;
         var dir=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")));
         try {
             foreach(var model in new[]{Logitech.Rapid,Model.Generic}) using(var f=new MainWindow(model,dir.FullName)) {
                 f.Show(); Application.DoEvents();
-                var tools=f.Controls.OfType<Panel>().Single().Controls.OfType<Tile>();
-                var up=tools.Single(t=>t.Text=="Volume up");
+                var board=f.board;
+                var up=f.up;
+                Require(board.Selected==null && !up.Visible);
+                board.Pick(board.KeysShown.Single(k=>k.Code==175));
+                Require(up.Visible && up.Text=="Volume up" && f.down.Visible && !f.edit.Visible);
                 Pick(up,"a",Keys.Enter);
                 Require(up.Text=="A");
                 Pick(up,"track",Keys.Escape);
                 Require(up.Text=="A");
                 Pick(up,"track",Keys.Down,Keys.Enter);
                 Require(up.Text=="Previous track");
-                tools.Single(t=>t.AccessibleName=="Reset both directions").PerformClick();
+                Require(f.reset.AccessibleName=="Reset both directions");
+                f.reset.PerformClick();
                 Require(up.Text=="Volume up");
                 Pick(up,"",Keys.Down,Keys.Down,Keys.Down,Keys.Enter,Keys.Down,Keys.Down,Keys.Enter);
                 Require(up.Text=="Mute");
-                tools.Single(t=>t.AccessibleName=="Reset both directions").PerformClick();
+                f.reset.PerformClick();
                 f.ListAudio=()=>new[]{"Discord","Spotify","Game"};
-                var volume=tools.Single(b=>b.Text=="App volume");
-                volume.PerformClick();Application.DoEvents();
+                Require(f.audio.Text=="App volume");
+                f.audio.PerformClick();Application.DoEvents();
                 var picker=Application.OpenForms.OfType<Picker>().Single();
                 var input=picker.Controls.OfType<TextBox>().Single();
                 for(int i=0;i<30;i++){System.Threading.Thread.Sleep(10);Application.DoEvents();}
@@ -52,33 +58,55 @@ static class Editor {
                 typeof(Picker).GetMethod("ProcessCmdKey",BindingFlags.Instance|BindingFlags.NonPublic)
                     .Invoke(picker,new object[]{new Message(),Keys.Enter});
                 Application.DoEvents();
-                Require(up.Text=="Spotify  +" && tools.Any(t=>t.Text=="Spotify  −"));
-                tools.Single(t=>t.AccessibleName=="Reset both directions").PerformClick();
+                Require(up.Text=="Spotify  +" && f.down.Text=="Spotify  −" && f.audio.Selected);
+                f.reset.PerformClick();
                 Pick(up,"",Keys.Escape);
-                var board=f.Controls.OfType<Board>().Single();
                 Require(board.Selected!=null && up.Visible);
                 Escape(f);
                 Require(board.Selected==null && !up.Visible);
                 board.Pick(board.KeysShown.Single(k=>k.Code==65));
-                Require(up.Visible && board.Selected.Code==65);
+                Require(up.Visible && board.Selected.Code==65 && f.edit.Visible && !f.down.Visible);
+                f.edit.PerformClick();
+                Require(board.Choosing);
+                Escape(f);
+                Require(!board.Choosing && up.Visible);
+                f.Navigate(1);Application.DoEvents();
+                Require(f.macroList.Visible && f.newMacro.Visible && !board.Visible && f.macroList.Count==0);
+                f.Navigate(2);Application.DoEvents();
+                Require(f.updateButton.Visible && !f.macroList.Visible && !f.guardSwitch.Selected);
+                f.guardSwitch.PerformClick();
+                Require(f.guardSwitch.Selected);
+                f.guardSwitch.PerformClick();
+                Require(!f.guardSwitch.Selected);
+                f.Navigate(0);Application.DoEvents();
+                Require(board.Visible && board.Selected.Code==65);
                 f.Close();
             }
-            using(var f=new MacroDialog(null,"F8")) {
+            using(var f=new MacroDialog(null,"F8",name=>name!="Taken")) {
                 f.Show(); Application.DoEvents();
                 var buttons=f.Controls.OfType<Tile>();
+                var save=buttons.Single(t=>t.Text=="Save and assign");
+                Require(!save.Enabled);
                 Pick(buttons.Single(t=>t.Text=="Key"),"F8",Keys.Enter);
                 buttons.Single(t=>t.Text=="Ctrl").PerformClick();
                 buttons.Single(t=>t.Text=="Wait").PerformClick();
                 buttons.Single(t=>t.AccessibleName=="Move earlier").PerformClick();
-                buttons.Single(t=>t.Text=="Save and assign").PerformClick();
-                Require(f.Result.Steps[0].Wait==100 && f.Result.Steps[1].Mask==1);
+                Require(save.Enabled);
+                var name=f.Controls.OfType<Field>().Single(c=>c.AccessibleName=="Macro name");
+                name.Text="Taken";
+                Require(!save.Enabled);
+                name.Text="Refresh";
+                save.PerformClick();
+                Require(f.Result.Name=="Refresh" && f.Result.Steps[0].Wait==100 && f.Result.Steps[1].Mask==1);
                 f.Close();
             }
-            using(var dialog=new MacroDialog(null,"F8")) {
-                dialog.Show();Application.DoEvents();Escape(dialog);
+            using(var dialog=new MacroDialog(null,null)) {
+                dialog.Show();Application.DoEvents();
+                Require(dialog.Controls.OfType<Tile>().Any(t=>t.Text=="Save macro"));
+                Escape(dialog);
                 Require(!dialog.Visible && dialog.Result==null);
             }
-            Console.WriteLine("Editor, category navigation, audio picker and Escape passed.");
+            Console.WriteLine("Editor, pages, category navigation, audio picker, macro editor and Escape passed.");
         } finally { dir.Delete(true); }
     }
 }

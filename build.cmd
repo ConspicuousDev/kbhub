@@ -10,6 +10,10 @@ bin\Icon.exe || exit /b 1
 "%CSC%" %FLAGS% /target:exe /main:Tests /out:bin\Tests.exe src\*.cs tests\Tests.cs || exit /b 1
 bin\Tests.exe || exit /b 1
 echo Ready: bin\KBHub.exe
+if /i "%~1"=="shots" (
+  "%CSC%" %FLAGS% /target:exe /main:Shots /out:bin\ShotTests.exe src\*.cs tests\Shots.cs || exit /b 1
+  bin\ShotTests.exe || exit /b 1
+)
 if /i "%~1"=="ui" (
   "%CSC%" %FLAGS% /target:exe /main:Editor /out:bin\EditorTests.exe src\*.cs tests\Editor.cs || exit /b 1
   bin\EditorTests.exe || exit /b 1

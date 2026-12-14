@@ -12,7 +12,6 @@ namespace KBHub {
         const string ShowEvent=@"Local\KBHub.Show";
         const string StopEvent=@"Local\KBHub.Stop";
         NotifyIcon tray;
-        Tile options;
         bool quitting,hiddenOnce;
         RegisteredWaitHandle showWait,stopWait;
         EventWaitHandle showSignal,stopSignal;
@@ -42,7 +41,7 @@ namespace KBHub {
             Hide();
             if(!hiddenOnce) {
                 hiddenOnce=true;
-                tray.ShowBalloonTip(2500,"KBHub","Running in the tray. Right-click the icon to pause or quit.",ToolTipIcon.Info);
+                tray.ShowBalloonTip(2500,"KBHub","Still running in the tray. Right-click the icon to pause or quit.",ToolTipIcon.Info);
             }
         }
         void Quit() {
@@ -64,26 +63,14 @@ namespace KBHub {
                 }
             } catch(UnauthorizedAccessException) {} catch(IOException) {}
         }
-        void Options() {
-            var picker=new Picker(options,false);
-            if(tray!=null) {
-                picker.Add("Start with Windows",()=>AtLogin=!AtLogin,"profile",AtLogin);
-                picker.Add("Hide to tray",HideEditor,"down");
-            }
-            picker.Add("Check for updates",CheckUpdates,"import");
-            picker.Add("About KBHub "+Updates.VersionName,()=>MessageBox.Show(this,
-                "KBHub "+Updates.VersionName+Environment.NewLine+"ConspicuousDev / kbhub","KBHub"),"keyboard");
-            if(tray!=null) picker.Add("Quit KBHub",Quit,"close");
-            picker.Open();
-        }
         void AttachTray(bool startHidden) {
-            var menu=new ContextMenuStrip();
+            var menu=new ContextMenuStrip {Renderer=new MenuLook(),BackColor=UI.Field,ForeColor=UI.Text,Font=UI.Native(13)};
             var open=menu.Items.Add("Open KBHub",null,(s,e)=>ShowEditor());
-            open.Font=new Font(menu.Font,FontStyle.Bold);
+            open.Font=UI.Native(13,true);
             var pause=menu.Items.Add("Pause remapping",null,(s,e)=>Guard(SwitchEngine));
             var login=new ToolStripMenuItem("Start with Windows",null,(s,e)=>Guard(()=>AtLogin=!AtLogin));
             menu.Items.Add(login);
-            var update=menu.Items.Add("Check for updates",null,(s,e)=>{ShowEditor();CheckUpdates();});
+            var update=menu.Items.Add("Check for updates",null,(s,e)=>{ShowEditor();Navigate(2);CheckUpdates();});
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Quit KBHub",null,(s,e)=>Quit());
             menu.Opening+=(s,e)=>{
@@ -132,6 +119,32 @@ namespace KBHub {
                 showSignal.Dispose();stopSignal.Dispose();
                 tray.Visible=false;tray.Dispose();menu.Dispose();
             };
+        }
+    }
+    // Dark surface for the tray menu.
+    sealed class MenuLook : ToolStripProfessionalRenderer {
+        sealed class Palette : ProfessionalColorTable {
+            static readonly Color hot=UI.Lift(UI.Field,16);
+            public override Color MenuItemSelected { get { return hot; } }
+            public override Color MenuItemBorder { get { return hot; } }
+            public override Color MenuBorder { get { return UI.Edge; } }
+            public override Color ToolStripDropDownBackground { get { return UI.Field; } }
+            public override Color ImageMarginGradientBegin { get { return UI.Field; } }
+            public override Color ImageMarginGradientMiddle { get { return UI.Field; } }
+            public override Color ImageMarginGradientEnd { get { return UI.Field; } }
+            public override Color SeparatorDark { get { return UI.Edge; } }
+            public override Color SeparatorLight { get { return UI.Field; } }
+        }
+        public MenuLook() : base(new Palette()) { RoundedEdges=false; }
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) {
+            e.TextColor=e.Item.Enabled?UI.Text:UI.Faint;
+            base.OnRenderItemText(e);
+        }
+        protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e) {
+            var state=e.Graphics.Save();
+            e.Graphics.TranslateTransform(e.ImageRectangle.X+(e.ImageRectangle.Width-UI.Px(16))/2f,e.ImageRectangle.Y+(e.ImageRectangle.Height-UI.Px(16))/2f);
+            UI.Glyph(e.Graphics,"tick",0,0,UI.Blue,.8f*UI.S);
+            e.Graphics.Restore(state);
         }
     }
 }

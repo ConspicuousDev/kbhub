@@ -26,6 +26,21 @@ jobs:
           } else {
             ./installer/build.ps1
           }
+      - name: Interface tests and screenshots
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "Keeping the default resolution." }
+          cmd /c "build.cmd ui"
+          if ($LASTEXITCODE -ne 0) { throw "Editor tests failed" }
+          cmd /c "build.cmd shots"
+          if ($LASTEXITCODE -ne 0) { throw "Screenshot tour failed" }
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'workflow_dispatch'
+        with:
+          name: KBHub-Interface
+          path: bin/shots
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
           name: KBHub-Setup

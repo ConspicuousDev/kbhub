@@ -8,15 +8,40 @@ using System.Windows.Forms;
 namespace KBHub {
     sealed class Board : Control {
         public List<Cap> KeysShown;
-        public Cap Selected;
         public Profile Profile;
         public Action<Cap> Pick,Assign;
         public bool Choosing;
         public int Layer;
-        Cap hover,pressed;
-        readonly ToolTip tips=new ToolTip {InitialDelay=400,ReshowDelay=80};
+        Cap hover,pressed,selected;
+        // Eased hover and selection levels per key.
+        readonly Dictionary<Cap,float> heat=new Dictionary<Cap,float>(),glow=new Dictionary<Cap,float>();
+        readonly ToolTip tips=UI.Tips();
+        static float Level(Dictionary<Cap,float> map,Cap k) { float v; return k!=null && map.TryGetValue(k,out v)?v:0; }
+        void Ease(Dictionary<Cap,float> map,Cap k,bool on,int kind) {
+            if(k==null) return;
+            float from=Level(map,k),to=on?1:0;
+            Anim.Start(Tuple.Create(this,k,kind),on?110:200,t=>{map[k]=from+(to-from)*t;Invalidate();});
+        }
+        public Cap Selected {
+            get { return selected; }
+            set {
+                if(selected==value) return;
+                Ease(glow,selected,false,1);
+                selected=value;
+                Ease(glow,value,true,1);
+            }
+        }
+        void Hover(Cap next) {
+            if(next==hover) return;
+            Ease(heat,hover,false,0);
+            hover=next;
+            Ease(heat,next,true,0);
+        }
         protected override void Dispose(bool disposing) {
-            if(disposing) tips.Dispose();
+            if(disposing) {
+                tips.Dispose();
+                if(KeysShown!=null) foreach(var k in KeysShown) { Anim.Stop(Tuple.Create(this,k,0));Anim.Stop(Tuple.Create(this,k,1)); }
+            }
             base.Dispose(disposing);
         }
         string Describe(Cap k) {
@@ -27,7 +52,9 @@ namespace KBHub {
             return Profile!=null && (Profile.Bindings.TryGetValue(Combo.Slot(k.Code,Layer),out target) ||
                 Profile.Bindings.TryGetValue(k.Code,out target))?k.Label+" → "+Profile.Target(target):k.Label;
         }
-        public Board() { DoubleBuffered=true; ResizeRedraw=true; }
+        public Board() {
+            SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
+        }
         float Units { get { return KeysShown.Max(k=>k.Box.Right); } }
         float Unit { get { return Math.Min((Width-12)/(Units+.42f),(Height-18)/7.85f); } }
         PointF Origin { get { return new PointF((Width-Unit*Units)/2,(Height-Unit*7.25f)/2); } }
@@ -39,12 +66,11 @@ namespace KBHub {
         protected override void OnMouseMove(MouseEventArgs e) {
             Cap next=At(e.Location);
             if(next==hover) return;
-            hover=next;
+            Hover(next);
             tips.SetToolTip(this,Describe(next));
             Cursor=hover!=null && hover.Code>0 ? Cursors.Hand : Cursors.Default;
-            Invalidate();
         }
-        protected override void OnMouseLeave(EventArgs e) { hover=null; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { Hover(null); }
         protected override void OnMouseDown(MouseEventArgs e) {
             pressed=At(e.Location);
         }
@@ -56,15 +82,25 @@ namespace KBHub {
             else if(e.Button==MouseButtons.Left) Pick(k);
         }
         protected override void OnPaint(PaintEventArgs e) {
-            if(KeysShown==null || Unit<5) return;
             var g=e.Graphics;
+            g.Clear(BackColor);
+            if(KeysShown==null || Unit<5) return;
             g.SmoothingMode=SmoothingMode.AntiAlias;
             g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             g.TranslateTransform(Origin.X,Origin.Y);
             g.ScaleTransform(Unit/50,Unit/50);
-            Render(g,Units*50,KeysShown,Profile,Selected,hover,Layer);
+            Render(g,Units*50,KeysShown,Profile,Layer);
         }
         static Color C(int rgb) { return Color.FromArgb(unchecked((int)0xff000000)|rgb); }
+        static int Blend(int a,int b,float t) { return UI.Mix(C(a),C(b),t).ToArgb()&0xffffff; }
+        static string Legend(int code) {
+            switch(code) {
+                case 8:return "backspace"; case 9:return "tab"; case 13:return "enter"; case 20:return "caps";
+                case 160:case 161:return "shift"; case 32:return "space"; case 93:return "menu";
+                case 37:return "left"; case 38:return "upa"; case 39:return "right"; case 40:return "downa";
+                default:return null;
+            }
+        }
         static void Shape(Graphics g,float x,float y,float w,float h,float r,int top,int bottom) {
             using(var path=new GraphicsPath()) {
                 float d=r*2;
@@ -75,7 +111,7 @@ namespace KBHub {
             }
         }
         static void Label(Graphics g,string text,float x,float y,float size,Color color) {
-            using(var f=new Font("Segoe UI",size,FontStyle.Bold,GraphicsUnit.Pixel))
+            var f=UI.Font(size,true);
             using(var brush=new SolidBrush(color))
             using(var format=new StringFormat { Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center })
                 g.DrawString(text,f,brush,x,y,format);
@@ -105,7 +141,7 @@ namespace KBHub {
                 }
             }
         }
-        static void Render(Graphics g,float width,List<Cap> keys,Profile profile,Cap selected,Cap hover,int layer) {
+        void Render(Graphics g,float width,List<Cap> keys,Profile profile,int layer) {
             Shape(g,-10,-12,width+20,392,12,0x14161a,0x050609);
             Shape(g,-10,-14,width+20,388,11,0x686c74,0x30313a);
             Shape(g,-9,-13,width+18,385,10,0x373a41,0x1e2026);
@@ -113,21 +149,21 @@ namespace KBHub {
             Shape(g,7,7,6,23,2,0x9de6ff,0x40adfa);
             Shape(g,16,7,14,9,2,0x9de6ff,0x40adfa);
             Shape(g,16,20,9,10,2,0x9de6ff,0x40adfa);
-            Label(g,"CAPS",492,25,8,C(0x9398a3));
-            g.FillEllipse(Brushes.Gray,490,9,4,4);
             foreach(var k in keys) {
                 var a=k.Box;
                 float x=a.X*50,y=a.Y*50,w=a.Width*50,h=a.Height*50;
                 bool mapped=profile!=null && profile.Bindings.ContainsKey(Combo.Slot(k.Code,layer));
-                bool focus=k==selected, hot=k==hover;
+                float hot=Level(heat,k),focus=Level(glow,k);
                 Color ink=Color.FromArgb(109+(int)(x/width*78),222-(int)(x/width*60),255);
-                if(mapped) ink=MainWindow.Green;
-                if(focus || hot) ink=Color.White;
+                if(mapped) ink=UI.Green;
+                if(k.Code<0) ink=C(0x7d828d);
+                else ink=UI.Mix(ink,Color.White,Math.Max(hot,focus));
                 if(k.Code==174 || k.Code==175) {
                     if(k.Code==175) continue;
-                    bool active=Wheel(selected)||Wheel(hover);
+                    var twin=keys.FirstOrDefault(c=>c.Code==175);
+                    float active=Math.Max(Math.Max(hot,focus),Math.Max(Level(heat,twin),Level(glow,twin)));
                     bool bound=mapped || (profile!=null && profile.Bindings.ContainsKey(Combo.Slot(175,layer)));
-                    int rim=active ? 0x65cfff : bound ? 0x50e1b0 : 0x141619;
+                    int rim=Blend(bound ? 0x50e1b0 : 0x141619,0x65cfff,active);
                     Shape(g,x,0,125,37,6,rim,rim);
                     Shape(g,x+2,2,121,33,5,0x080a0c,0x181a1f);
                     Shape(g,x+6,4,113,27,4,0x858890,0x101216);
@@ -140,28 +176,29 @@ namespace KBHub {
                     float cx=x+25;
                     g.FillEllipse(Brushes.Black,cx-18,2,36,36);
                     using(var b=new LinearGradientBrush(new PointF(cx,0),new PointF(cx,36),
-                        focus ? MainWindow.Accent : C(hot ? 0x606675 : 0x454950),C(0x17191e)))
+                        UI.Mix(C(Blend(0x454950,0x606675,hot)),UI.Blue,focus),C(0x17191e)))
                         g.FillEllipse(b,cx-16,2,32,32);
-                    Media(g,k.Code,cx,18,k.Code<0 ? Color.DarkGray : ink);
-                    if(focus) g.DrawEllipse(Pens.LightBlue,cx-17,1,34,34);
+                    Media(g,k.Code,cx,18,ink);
+                    if(focus>0) using(var ring=new Pen(Color.FromArgb((int)(focus*255),173,216,230))) g.DrawEllipse(ring,cx-17,1,34,34);
                     continue;
                 }
                 Shape(g,x+1,y+2,w-2,h-2,6,0x07090c,0x030407);
-                Shape(g,x+2,y+1,w-4,h-4,5,focus ? 0xacebff : hot ? 0x8198ae : 0x4c4e55,focus ? 0x287acc : 0x111317);
-                Shape(g,x+5,y+2,w-10,h-10,4,focus ? 0x53bffa : hot ? 0x4c586c : 0x30333a,
-                    focus ? 0x1575c9 : hot ? 0x343f52 : 0x212329);
-                string label=k.Label;
-                switch(k.Code) {
-                    case 8: label="←"; break;
-                    case 32: label="—"; break;
-                    case 145: label="Scr"; break;
-                    case 44: label="Prt"; break;
-                    case 160: case 161: label="Shift"; break;
-                    case 162: case 163: label="Ctrl"; break;
-                    case 164: case 165: label="Alt"; break;
+                Shape(g,x+2,y+1,w-4,h-4,5,Blend(Blend(0x4c4e55,0x8198ae,hot),0xacebff,focus),Blend(0x111317,0x287acc,focus));
+                Shape(g,x+5,y+2,w-10,h-10,4,Blend(Blend(0x30333a,0x4c586c,hot),0x53bffa,focus),
+                    Blend(Blend(0x212329,0x343f52,hot),0x1575c9,focus));
+                string legend=Legend(k.Code);
+                if(legend!=null) UI.Glyph(g,legend,x+w/2-9,y+(h-6)/2-9,ink,.9f);
+                else {
+                    string label=k.Label;
+                    switch(k.Code) {
+                        case 145: label="Scr"; break;
+                        case 44: label="Prt"; break;
+                        case 162: case 163: label="Ctrl"; break;
+                        case 164: case 165: label="Alt"; break;
+                    }
+                    float size=label.Length==1 ? 15 : label.Length>4 && w<=50 ? 9 : 11;
+                    Label(g,label,x+w/2,y+(h-6)/2,size,ink);
                 }
-                float size=label.Length==1 ? 15 : label.Length>4 && w<=50 ? 9 : 11;
-                Label(g,label,x+w/2,y+(h-6)/2,size,ink);
                 if(mapped) Shape(g,x+w/2-8,y+h-10,16,3,1,0x6ff5c7,0x6ff5c7);
             }
         }

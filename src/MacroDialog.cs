@@ -5,36 +5,33 @@ using System.Collections.Generic;
 using System.Windows.Forms;
 
 namespace KBHub {
-    sealed class MacroDialog : Form {
+    sealed class MacroDialog : Sheet {
         public Macro Result;
-        readonly TextBox name;
-        readonly Label error;
-        readonly ListBox timeline;
+        readonly Field name,wait;
+        readonly Note error,type;
+        readonly Rows timeline;
         readonly List<Step> steps=new List<Step>();
         readonly Tile[] mods=new Tile[4];
-        readonly Tile key,add,remove,earlier,later,save;
-        readonly TextBox wait;
-        readonly ToolTip tips=new ToolTip();
+        readonly Tile key,add,delay,remove,earlier,later,save;
+        readonly ToolTip tips=UI.Tips();
+        readonly Func<string,bool> unique;
         bool refreshing;
-        Tile Tool(string title,int x,int y,int w,Action click,string icon=null,string tip=null) {
-            var b=new Tile {Text=title,IconName=icon,Bounds=new Rectangle(x,y,w,40)};
+        Tile Tool(string title,float x,float y,float w,Action click,string icon=null,string tip=null,float h=40) {
+            var b=new Tile {Text=title,IconName=icon,Bounds=UI.Px(x,y,w,h)};
             if(tip!=null) {tips.SetToolTip(b,tip); b.AccessibleName=tip;}
             b.Click+=(s,e)=>click();
             Controls.Add(b);
             return b;
         }
-        Label Caption(string text,int x,int y,int width) {
-            var l=new Label {Text=text,Bounds=new Rectangle(x,y,width,28),ForeColor=UI.Sub,AutoEllipsis=true};
+        Note Caption(string text,float x,float y,float width,float size=11,bool heavy=true) {
+            var l=new Note {Text=text,Bounds=UI.Px(x,y,width,22),ForeColor=heavy?UI.Faint:UI.Sub,TextSize=size,Heavy=heavy};
             Controls.Add(l);return l;
         }
-        Step Selected { get {return timeline.SelectedIndex<0 ? null : steps[timeline.SelectedIndex];} }
+        Step Selected { get {return timeline.Selected<0 ? null : steps[timeline.Selected];} }
         void Fill(int index) {
             refreshing=true;
-            timeline.BeginUpdate();
-            timeline.Items.Clear();
-            for(int i=0;i<steps.Count;i++) timeline.Items.Add(Description(steps[i]));
-            timeline.SelectedIndex=index;
-            timeline.EndUpdate();
+            timeline.Reload(steps.Count);
+            timeline.Selected=index;
             refreshing=false;
             RefreshEditor();
         }
@@ -45,20 +42,21 @@ namespace KBHub {
             if(refreshing) return;
             refreshing=true;
             var step=Selected;
-            bool delay=step!=null&&step.Wait>0;
-            key.Visible=step!=null&&!delay;
-            if(key.Visible) key.Text=Layouts.Name(step.Key);
+            bool pause=step!=null&&step.Wait>0;
+            key.Visible=step!=null&&!pause;
+            if(key.Visible) { key.Text=Layouts.Name(step.Key);key.IconName=UI.Icon(step.Key); }
             for(int i=0;i<4;i++) {
                 mods[i].Visible=key.Visible;
                 mods[i].Selected=step!=null&&(step.Mask&(1<<i))!=0;
-                mods[i].Invalidate();
             }
-            wait.Visible=delay;
-            wait.Text=delay?step.Wait.ToString():"";
-            earlier.Enabled=timeline.SelectedIndex>0;
-            later.Enabled=step!=null&&timeline.SelectedIndex<steps.Count-1;
+            wait.Visible=pause;
+            wait.Text=pause?step.Wait.ToString():"";
+            type.Visible=step!=null;
+            type.Text=pause?"WAIT IN MILLISECONDS":"SELECTED STEP";
+            earlier.Enabled=timeline.Selected>0;
+            later.Enabled=step!=null&&timeline.Selected<steps.Count-1;
             remove.Enabled=step!=null;
-            add.Enabled=steps.Count<100;
+            add.Enabled=delay.Enabled=steps.Count<100;
             refreshing=false;
             ValidateEditor();
         }
@@ -67,18 +65,19 @@ namespace KBHub {
             string issue="";
             int ms;
             if(Selected!=null && Selected.Wait!=0 &&
-               (!int.TryParse(wait.Text,out ms)||ms<1||ms>10000)) issue="Use 1–10,000 milliseconds.";
-            else if(steps.Sum(s=>s.Wait)>30000) issue="Limit total waits to 30 seconds.";
-            else if(!steps.Any(s=>s.Key>0)) issue="Add a keystroke to start.";
-            else if(String.IsNullOrWhiteSpace(name.Text)) issue="Name your macro.";
+               (!int.TryParse(wait.Text,out ms)||ms<1||ms>10000)) issue="Use 1 to 10,000 milliseconds.";
+            else if(steps.Sum(s=>s.Wait)>30000) issue="Keep the total wait under 30 seconds.";
+            else if(!steps.Any(s=>s.Key>0)) issue=steps.Count==0?"":"Add at least one key.";
+            else if(String.IsNullOrWhiteSpace(name.Text)) issue="Give the macro a name.";
+            else if(unique!=null && !unique(name.Text.Trim())) issue="Another macro already uses this name.";
             error.Text=issue;
-            save.Enabled=issue=="";
+            save.Enabled=issue=="" && steps.Any(s=>s.Key>0);
         }
         void Insert(Step step) {
             if(steps.Count>=100) return;
-            int i=timeline.SelectedIndex+1;
+            int i=timeline.Selected+1;
             steps.Insert(i,step);Fill(i);
-            if(step.Wait>0) {wait.Focus();wait.SelectAll();}
+            if(step.Wait>0) {wait.Box.Focus();wait.Box.SelectAll();}
         }
         void ChangeKey(bool insert) {
             var menu=new Picker(insert?add:key);
@@ -86,15 +85,20 @@ namespace KBHub {
                 int code=cap.Code;
                 menu.Add(cap.Label,()=>{
                     if(insert) Insert(new Step {Key=code});
-                    else {Selected.Key=code;Fill(timeline.SelectedIndex);}
+                    else {Selected.Key=code;Fill(timeline.Selected);}
                 },UI.Icon(code),!insert && Selected!=null && Selected.Key==code);
             }
             menu.Open();
         }
         void MoveStep(int n) {
-            int index=timeline.SelectedIndex;
+            int index=timeline.Selected;
             var step=Selected;
             steps.RemoveAt(index);steps.Insert(index+n,step);Fill(index+n);
+        }
+        void Remove() {
+            int i=timeline.Selected;
+            if(i<0) return;
+            steps.RemoveAt(i);Fill(Math.Min(i,steps.Count-1));
         }
         void Save() {
             try {
@@ -104,50 +108,49 @@ namespace KBHub {
                 DialogResult=DialogResult.OK;
             } catch(FormatException ex) {error.Text=ex.Message;}
         }
-        public MacroDialog(Macro existing,string source) {
-            Text=existing==null?"New macro":"Edit macro";
-            ClientSize=new Size(636,510);
-            StartPosition=FormStartPosition.CenterParent;
-            FormBorderStyle=FormBorderStyle.FixedDialog;
-            MinimizeBox=MaximizeBox=false;
-            BackColor=UI.Panel; ForeColor=UI.Text;Font=UI.Font(14);
-            Caption(existing==null?"Assign to "+source:"Changes apply to every use of this macro",22,16,594);
-            name=new TextBox {Bounds=new Rectangle(24,46,588,30),MaxLength=36,AccessibleName="Macro name",
-                Text=existing==null?"New macro":existing.Name,BackColor=UI.Field,ForeColor=UI.Text,Font=UI.Font(18,true),
-                BorderStyle=BorderStyle.FixedSingle};
+        void DrawStep(Graphics g,int i,RectangleF row,bool selected,bool hot) {
+            var step=steps[i];
+            if(selected) UI.Round(g,2,row.Y+2,row.Width-4,row.Height-4,8,UI.On,Color.Empty);
+            else if(hot) UI.Round(g,2,row.Y+2,row.Width-4,row.Height-4,8,UI.Lift(UI.Bg,10),Color.Empty);
+            UI.Write(g,(i+1).ToString(),UI.Font(12,true),selected?UI.Sub:UI.Faint,new RectangleF(6,row.Y,28,row.Height),1);
+            UI.Glyph(g,step.Wait>0?"clock":UI.Icon(step.Key),40,row.Y+(row.Height-20)/2,UI.Blue);
+            UI.Write(g,Description(step),UI.Font(14,true),UI.Text,new RectangleF(70,row.Y,row.Width-78,row.Height));
+        }
+        // source is the key a new macro will be assigned to, or null to leave it unassigned.
+        public MacroDialog(Macro existing,string source,Func<string,bool> uniqueName=null)
+            : base(existing==null?"New macro":"Edit macro",660,522) {
+            unique=uniqueName;
+            Caption(existing!=null?"Changes apply to every key that uses this macro.":
+                source==null?"Assign it to a key afterwards from the Keys page.":"Will be assigned to "+source+".",24,48,560,13,false);
+            name=new Field(16,true) {Bounds=UI.Px(24,82,612,42),AccessibleName="Macro name"};
+            name.Box.MaxLength=36;name.Box.AccessibleName="Macro name";
+            name.Text=existing==null?"New macro":existing.Name;
             Controls.Add(name);
-            timeline=new ListBox {Bounds=new Rectangle(24,102,306,325),BackColor=UI.Bg,ForeColor=UI.Text,
-                DrawMode=DrawMode.OwnerDrawFixed,ItemHeight=46,BorderStyle=BorderStyle.None,IntegralHeight=false,
-                AccessibleName="Macro steps"};
-            Controls.Add(timeline);
-            timeline.DrawItem+=(s,e)=>{
-                if(e.Index<0 || e.Index>=steps.Count) return;
-                var g=e.Graphics;
-                var area=e.Bounds;
-                var step=steps[e.Index];
-                bool selected=(e.State&DrawItemState.Selected)!=0;
-                using(var b=new SolidBrush(selected?UI.On:UI.Bg))g.FillRectangle(b,area);
-                TextRenderer.DrawText(g,(e.Index+1).ToString(),Font,new Point(8,area.Top+13),UI.Sub);
-                UI.Glyph(g,step.Wait>0?"clock":UI.Icon(step.Key),43,area.Top+12,UI.Blue);
-                TextRenderer.DrawText(g,Description(step),Font,new Rectangle(72,area.Top,area.Width-75,46),
-                    UI.Text,TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
+            var frame=new Card {BackColor=UI.Bg,Radius=10,Bounds=UI.Px(24,140,330,300)};
+            timeline=new Rows {RowHeight=44,Bounds=UI.Px(6,6,318,288),Draw=DrawStep,AccessibleName="Macro steps"};
+            timeline.Empty=(g,w,h)=>{
+                UI.Glyph(g,"macro",w/2-10,h/2-34,UI.Faint);
+                UI.Write(g,"Add a key or a wait to begin",UI.Font(13.5f),UI.Faint,new RectangleF(0,h/2-6,w,22),1);
             };
-            timeline.SelectedIndexChanged+=(s,e)=>RefreshEditor();
-            add=Tool("Key",352,100,124,()=>ChangeKey(true),"add");
-            var delay=Tool("Wait",484,100,128,()=>Insert(new Step{Wait=100}),"clock");
-            add.EnabledChanged+=(s,e)=>delay.Enabled=add.Enabled;
-            var type=Caption("Selected step",354,170,246);
+            timeline.SelectedChanged+=RefreshEditor;
+            timeline.KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Delete) Remove();};
+            frame.Controls.Add(timeline);
+            Controls.Add(frame);
+            add=Tool("Key",374,140,127,()=>ChangeKey(true),"add");
+            delay=Tool("Wait",509,140,127,()=>Insert(new Step{Wait=100}),"clock");
+            type=Caption("SELECTED STEP",374,198,262);
             for(int i=0;i<4;i++) {
                 int bit=1<<i;
-                mods[i]=Tool(Combo.Labels[i],351+66*i,198,63,()=>{Selected.Mask^=bit;Fill(timeline.SelectedIndex);});
+                mods[i]=Tool(Combo.Labels[i],374+67*i,224,61,()=>{Selected.Mask^=bit;Fill(timeline.Selected);},null,null,36);
+                mods[i].TextSize=13.5f;
             }
-            key=Tool("",352,247,260,()=>ChangeKey(false),"keyboard");
-            key.Drop=true;
-            wait=new TextBox {Bounds=new Rectangle(355,208,246,30),BackColor=UI.Field,ForeColor=UI.Text,
-                Font=UI.Font(18),MaxLength=5,BorderStyle=BorderStyle.FixedSingle,AccessibleName="Wait in milliseconds"};
+            key=Tool("",374,268,262,()=>ChangeKey(false),"keyboard",null,42);
+            key.Drop=true;key.Outline=UI.Edge;
+            wait=new Field(16) {Bounds=UI.Px(374,224,262,42),AccessibleName="Wait in milliseconds"};
+            wait.Box.MaxLength=5;wait.Box.AccessibleName="Wait in milliseconds";
             Controls.Add(wait);
-            wait.VisibleChanged+=(s,e)=>type.Text=wait.Visible?"Wait in milliseconds":"Selected step";
-            wait.TextChanged+=(s,e)=>{
+            wait.Box.KeyPress+=(s,e)=>{if(!Char.IsControl(e.KeyChar) && !Char.IsDigit(e.KeyChar)) e.Handled=true;};
+            wait.Box.TextChanged+=(s,e)=>{
                 if(refreshing || Selected==null || Selected.Wait==0) return;
                 int ms;
                 if(int.TryParse(wait.Text,out ms)&&ms>0&&ms<=10000) {
@@ -156,23 +159,20 @@ namespace KBHub {
                 }
                 ValidateEditor();
             };
-            earlier=Tool("",352,309,52,()=>MoveStep(-1),"up","Move earlier");
-            later=Tool("",410,309,52,()=>MoveStep(1),"down","Move later");
-            remove=Tool("",560,309,52,()=>{
-                int i=timeline.SelectedIndex;steps.RemoveAt(i);Fill(Math.Min(i,steps.Count-1));
-            },"delete","Delete step");
-            error=Caption("",352,370,260);error.Height=60;
-            CancelButton=Tool("Cancel",22,448,106,Close);
-            save=Tool(existing==null?"Save and assign":"Save changes",406,448,206,Save,"tick");
-            save.BackColor=UI.On;
-            name.TextChanged+=(s,e)=>ValidateEditor();
+            earlier=Tool("",374,326,44,()=>MoveStep(-1),"up","Move earlier",38);
+            later=Tool("",422,326,44,()=>MoveStep(1),"down","Move later",38);
+            remove=Tool("",592,326,44,Remove,"delete","Delete step",38);
+            error=new Note {Bounds=UI.Px(374,380,262,56),ForeColor=UI.Red,TextSize=13,Wrap=true};
+            Controls.Add(error);
+            var cancel=Tool("Cancel",24,460,110,Close);
+            cancel.DialogResult=DialogResult.Cancel;
+            CancelButton=cancel;
+            save=Tool(existing!=null?"Save changes":source==null?"Save macro":"Save and assign",436,460,200,Save,"tick");
+            save.Primary=true;
+            name.Box.TextChanged+=(s,e)=>ValidateEditor();
             if(existing!=null) steps.AddRange(existing.Steps.Select(s=>new Step {Key=s.Key,Wait=s.Wait,Mask=s.Mask}));
             Fill(steps.Count-1);
-            Shown+=(s,e)=>{name.Focus();name.SelectAll();RefreshEditor();};
-        }
-        protected override bool ProcessCmdKey(ref Message msg,Keys key) {
-            if(key==Keys.Escape) { DialogResult=DialogResult.Cancel; Close(); return true; }
-            return base.ProcessCmdKey(ref msg,key);
+            Shown+=(s,e)=>{name.Box.Focus();name.Box.SelectAll();RefreshEditor();};
         }
         protected override void Dispose(bool disposing) {
             if(disposing) tips.Dispose();

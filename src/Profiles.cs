@@ -15,12 +15,13 @@ namespace KBHub {
         [DataMember] public Dictionary<int,string> AudioApps=new Dictionary<int,string>();
         public string FilePath;
         public string Target(int id) { return Audio.IsVolume(id)?(id==Audio.Raise?"App volume up":"App volume down"):id<0 ? Macros[id].Name : Layouts.Name(id); }
+        // Slot 0 stores the macro without assigning it to a key.
         public void SaveMacro(int id,Macro macro,int slot) {
             var old=Macros;
             Macros=new Dictionary<int,Macro>(old);
             if(id==0) { id=-1; while(Macros.ContainsKey(id)) id--; }
             Macros[id]=macro;
-            try { Assign(slot,id); }
+            try { if(slot==0) Write(FilePath); else Assign(slot,id); }
             catch { Macros=old; throw; }
         }
         public void DeleteMacro(int id) {

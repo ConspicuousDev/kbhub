@@ -1,0 +1,89 @@
+using System;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Linq;
+using System.Windows.Forms;
+using KBHub;
+
+// Optional screenshot tour for reviewing the interface: build.cmd shots writes bin\shots\*.png.
+// Uses a temporary profile folder and never installs the keyboard hook.
+static class Shots {
+    static string output;
+    static int count;
+    static void Pump(int ms) {
+        var end=DateTime.UtcNow.AddMilliseconds(ms);
+        while(DateTime.UtcNow<end) { Application.DoEvents();System.Threading.Thread.Sleep(8); }
+    }
+    static void Save(Form f,string name) {
+        var area=f.WindowState==FormWindowState.Maximized?Screen.FromControl(f).WorkingArea:f.Bounds;
+        using(var b=new Bitmap(area.Width,area.Height,PixelFormat.Format32bppArgb)) {
+            using(var g=Graphics.FromImage(b)) g.CopyFromScreen(area.Location,Point.Empty,area.Size);
+            b.Save(Path.Combine(output,(++count).ToString("D2")+"-"+name+".png"),ImageFormat.Png);
+        }
+        Console.WriteLine(name+"  "+f.Size.Width+"x"+f.Size.Height);
+    }
+    // Captures while a modal sheet is open, then dismisses it.
+    static void Modal(Form f,string name,Action open) {
+        var t=new Timer {Interval=700};
+        t.Tick+=(s,e)=>{
+            t.Stop();
+            Save(f,name);
+            foreach(var sheet in Application.OpenForms.OfType<Sheet>().ToArray()) sheet.Close();
+        };
+        t.Start();
+        open();
+        t.Dispose();
+        Pump(200);
+    }
+    [STAThread]
+    static void Main() {
+        output=Directory.CreateDirectory(Path.Combine("bin","shots")).FullName;
+        var dir=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")));
+        try {
+            var p=new Profile {Name="Work",FilePath=Path.Combine(dir.FullName,"work.json")};
+            var copy=new Macro {Name="Copy line",Script="Home\nShift + End\nCtrl + C"};
+            var paste=new Macro {Name="Screenshot and paste",Script="Shift + Win + S\nWait 800\nCtrl + V\nWait 100\nEnter"};
+            var spare=new Macro {Name="Refresh",Script="F5"};
+            foreach(var m in new[]{copy,paste,spare}) m.Compile();
+            p.Macros[-1]=copy;p.Macros[-2]=paste;p.Macros[-3]=spare;
+            p.Bindings[65]=66;p.Bindings[112]=-1;p.Bindings[Combo.Slot(113,1)]=-2;p.Bindings[20]=0;
+            p.Write(p.FilePath);
+            Application.EnableVisualStyles();
+            using(var f=new MainWindow(Logitech.Rapid,dir.FullName)) {
+                f.StartPosition=FormStartPosition.Manual;
+                f.Location=Screen.PrimaryScreen.WorkingArea.Location+new Size(UI.Px(20),UI.Px(20));
+                f.Show();f.Activate();Pump(600);
+                Save(f,"keys");
+                f.board.Pick(f.board.KeysShown.First(k=>k.Code==65));
+                Pump(110);Save(f,"panel-opening");
+                Pump(500);Save(f,"key");
+                f.up.PerformClick();Pump(60);Save(f,"menu-opening");
+                Pump(400);Save(f,"action-menu");
+                SendKeys.SendWait("{ESC}");Pump(300);
+                f.edit.PerformClick();Pump(400);Save(f,"choose-on-keyboard");
+                f.edit.PerformClick();
+                f.board.Pick(f.board.KeysShown.First(k=>k.Code==175));Pump(500);Save(f,"roller");
+                f.profileMenu.PerformClick();Pump(400);Save(f,"profiles");
+                SendKeys.SendWait("{ESC}");Pump(300);
+                f.Navigate(1);Pump(90);Save(f,"page-changing");
+                Pump(500);Save(f,"macros");
+                Modal(f,"macro-editor",()=>{using(var d=new MacroDialog(paste,null)) d.Ask(f);});
+                Modal(f,"confirm",()=>Sheet.Confirm(f,"Delete Work?","The profile and its assignments are removed from this computer. Export it first to keep a copy.","Delete profile",true));
+                f.Navigate(2);Pump(600);Save(f,"settings");
+                f.Fail("This is how an error is reported.");Pump(500);Save(f,"notice");
+                var size=f.Size;
+                f.WindowState=FormWindowState.Maximized;Pump(700);
+                f.Navigate(0);Pump(600);Save(f,"maximized");
+                f.WindowState=FormWindowState.Normal;Pump(600);
+                Console.WriteLine("restored "+f.Size.Width+"x"+f.Size.Height+" from "+size.Width+"x"+size.Height);
+                f.WindowState=FormWindowState.Minimized;Pump(600);
+                f.WindowState=FormWindowState.Normal;Pump(600);
+                Console.WriteLine("after minimise "+f.Size.Width+"x"+f.Size.Height);
+                if(UI.Windows && f.Size!=size) throw new Exception("Window size drifted after restore.");
+                Save(f,"restored");
+                f.Close();
+            }
+        } finally { dir.Delete(true); }
+    }
+}

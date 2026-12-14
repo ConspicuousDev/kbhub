@@ -5,16 +5,16 @@ using System.Drawing;
 
 namespace KBHub {
     sealed class Model {
-        public string Name, Id;
+        public string Name, Short, Id;
         public bool Rapid;
         public override string ToString() { return Name; }
-        public static readonly Model Generic = new Model { Name="Generic  •  Full size" };
+        public static readonly Model Generic = new Model { Name="Standard full-size keyboard", Short="Standard keyboard" };
     }
 
     // Match physical models here. Never infer configuration support from keyboard class.
     static class Logitech {
         public static readonly Model Rapid = new Model {
-            Id="VID_046D&PID_C35B", Name="Logitech  •  PRO X TKL RAPID", Rapid=true
+            Id="VID_046D&PID_C35B", Name="Logitech PRO X TKL RAPID", Short="PRO X TKL RAPID", Rapid=true
         };
     }
 
